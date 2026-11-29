@@ -18,6 +18,7 @@ import {
 
 interface DashboardViewProps {
   capsules: Capsule[];
+  userName?: string;
   onNavigate: (view: ViewId) => void;
   onOpenCapsule: (capsuleId: string) => void;
   onFilterTopic: (topic: TopicName) => void;
@@ -25,12 +26,16 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   capsules,
+  userName,
   onNavigate,
   onOpenCapsule,
   onFilterTopic,
 }) => {
+  const primerNombre = userName?.trim()
+    ? userName.trim().split(' ')[0]
+    : 'Sofía';
+  const pendingCount = capsules.filter((c) => c.status !== 'Dominada').length;
   const recommended = capsules.slice(0, 4);
-  const pendingCount = capsules.filter((c) => c.status === 'Pendiente').length;
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -49,7 +54,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
 
               <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-[#0F172A]">
-                ¡Hola, Sofía! Paso a paso se domina la lógica
+                ¡Hola, {primerNombre}! Paso a paso se domina la lógica
               </h1>
 
               {/* MichiCode Speech Bubble */}

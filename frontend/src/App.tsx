@@ -5,13 +5,28 @@ import { CatalogView } from './views/CatalogView';
 import { DashboardView } from './views/DashboardView';
 import { FoundationsView } from './views/FoundationsView';
 import { LoginView } from './views/LoginView';
+import { NotFoundView } from './views/NotFoundView';
 import { RegisterView } from './views/RegisterView';
 import { TeacherCatalogView } from './views/TeacherCatalogView';
 import { TeacherDashboardView } from './views/TeacherDashboardView';
 import { TeacherFormView } from './views/TeacherFormView';
 import { TrainingView } from './views/TrainingView';
 
+const RUTAS_VALIDAS = new Set([
+  '/',
+  '/login',
+  '/register',
+  '/dashboard',
+  '/fundamentos',
+  '/catalogo',
+  '/entrenamiento',
+  '/docente',
+]);
+
 export default function App() {
+  const [isNotFound, setIsNotFound] = useState<boolean>(
+    () => !RUTAS_VALIDAS.has(window.location.pathname)
+  );
   const [activeView, setActiveView] = useState<ViewId>('dashboard');
   const [userRole, setUserRole] = useState<UserRole>('student');
   const [userName, setUserName] = useState<string>('');
@@ -25,6 +40,12 @@ export default function App() {
   const editingCapsule = editingCapsuleId
     ? capsules.find((c) => c.id === editingCapsuleId) ?? null
     : null;
+
+  const handleRecoverFrom404 = () => {
+    window.history.replaceState({}, '', '/');
+    setIsNotFound(false);
+    setActiveView(userRole === 'teacher' ? 'teacher-dashboard' : 'dashboard');
+  };
 
   const handleNavigate = (view: ViewId) => {
     if (view === 'catalog') {
@@ -44,9 +65,9 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleLoginSuccess = (role: UserRole) => {
+  const handleLoginSuccess = (role: UserRole, fullName = '') => {
     setUserRole(role);
-    setUserName('');
+    setUserName(fullName);
     setActiveView(role === 'teacher' ? 'teacher-dashboard' : 'dashboard');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -105,6 +126,16 @@ export default function App() {
     );
   };
 
+  if (isNotFound) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+        <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <NotFoundView onGoHome={handleRecoverFrom404} />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
       <Navbar
@@ -133,6 +164,7 @@ export default function App() {
         {activeView === 'dashboard' && (
           <DashboardView
             capsules={capsules}
+            userName={userName}
             onNavigate={handleNavigate}
             onOpenCapsule={handleOpenCapsule}
             onFilterTopic={handleFilterTopic}
@@ -193,7 +225,7 @@ export default function App() {
       <footer className="border-t border-[#E2E8F0] bg-white/70 mt-10">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#64748B]">
           <span>CodeBridge · Microaprendizaje de lógica y depuración</span>
-          <span>Acompañado por MichiCode · Java &amp; Spring Boot</span>
+          <span>Acompañado por MichiCode · Java & Spring Boot</span>
         </div>
       </footer>
     </div>

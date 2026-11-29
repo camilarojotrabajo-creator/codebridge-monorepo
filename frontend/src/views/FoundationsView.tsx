@@ -1,17 +1,32 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowDown,
   ArrowRight,
   BookOpen,
   ChefHat,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Eye,
+  Layers,
+  Loader2,
+  Search,
   Sparkles,
   UserCheck,
   Utensils,
   Warehouse,
+  X,
 } from 'lucide-react';
 import { CodeBlock } from '../components/CodeBlock';
 import { MichiBubble } from '../components/MichiCode';
 import { ViewId } from '../data/mockData';
+import {
+  ApiError,
+  FundamentoDTO,
+  fundamentoService,
+  PageResponse,
+} from '../services/fundamentoService';
 
 interface FoundationsViewProps {
   onNavigate: (view: ViewId) => void;
@@ -36,10 +51,65 @@ const MVC_EXAMPLE_LINES = [
   '}',
 ];
 
+const CATEGORIAS = ['Todas', 'Lógica Básica', 'Control de Flujo', 'Arquitectura', 'Estructuras de Datos'];
+
 export const FoundationsView: React.FC<FoundationsViewProps> = ({
   onNavigate,
   onOpenMvcPractice,
 }) => {
+  const [pageData, setPageData] = useState<PageResponse<FundamentoDTO> | null>(null);
+  const [busqueda, setBusqueda] = useState('');
+  const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('Todas');
+  const [paginaActual, setPaginaActual] = useState(0);
+  const [cargando, setCargando] = useState(true);
+  const [errorApi, setErrorApi] = useState<string | null>(null);
+  const [fundamentoActivo, setFundamentoActivo] = useState<FundamentoDTO | null>(null);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    const cargarFundamentos = async () => {
+      setCargando(true);
+      setErrorApi(null);
+      try {
+        const respuesta = await fundamentoService.listarPublicados({
+          categoria: categoriaSeleccionada === 'Todas' ? undefined : categoriaSeleccionada,
+          busqueda: busqueda.trim() || undefined,
+          page: paginaActual,
+          size: 6,
+        });
+        if (!cancelado) {
+          setPageData(respuesta);
+        }
+      } catch (err) {
+        if (!cancelado) {
+          const apiErr = err as ApiError;
+          setErrorApi(apiErr.detail || 'No se pudieron cargar los fundamentos desde el servidor.');
+        }
+      } finally {
+        if (!cancelado) {
+          setCargando(false);
+        }
+      }
+    };
+
+    const timer = setTimeout(cargarFundamentos, 250);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+  }, [busqueda, categoriaSeleccionada, paginaActual]);
+
+  const manejarCambioCategoria = (cat: string) => {
+    setCategoriaSeleccionada(cat);
+    setPaginaActual(0);
+  };
+
+  const manejarCambioBusqueda = (valor: string) => {
+    setBusqueda(valor);
+    setPaginaActual(0);
+  };
+
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Header & Breadcrumb */}
@@ -50,12 +120,12 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
             <span>Biblioteca de Fundamentos · Lógica Aplicada</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
-            Cómo funciona el patrón MVC
+            Fundamentos Conceptuales
           </h1>
           <p className="text-sm sm:text-base text-[#475569] max-w-2xl leading-relaxed">
-            Separar un programa en partes ordenadas evita que todo se mezcle en un solo archivo gigante.
-            MVC significa <strong className="text-[#0F172A]">Modelo, Vista y Controlador</strong>: tres roles
-            claros que trabajan en equipo.
+            Explora las cápsulas teóricas publicadas por tu docente antes de pasar a la práctica de
+            depuración, o repasa nuestra guía interactiva del patrón{' '}
+            <strong className="text-[#0F172A]">Modelo-Vista-Controlador</strong>.
           </p>
         </div>
 
@@ -68,6 +138,220 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>
+
+      {/* Biblioteca Dinámica conectada a PostgreSQL */}
+      <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-bold text-[#0F172A] flex items-center gap-2">
+              <Layers className="w-5 h-5 text-[#3B5BDB]" />
+              <span>Cápsulas de estudio disponibles</span>
+              {pageData && (
+                <span className="ml-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[#EDF2FF] text-[#3B5BDB]">
+                  {pageData.totalElements}
+                </span>
+              )}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
+              Filtra por categoría o busca un concepto clave para estudiar su contenido completo.
+            </p>
+          </div>
+
+          {/* Buscador */}
+          <div className="relative w-full md:w-72">
+            <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => manejarCambioBusqueda(e.target.value)}
+              placeholder="Buscar por título o tema..."
+              className="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#3B5BDB]/30 focus:border-[#3B5BDB] focus:bg-white transition-all"
+            />
+          </div>
+        </div>
+
+        {/* Filtros por categoría */}
+        <div className="flex flex-wrap gap-2">
+          {CATEGORIAS.map((cat) => {
+            const activa = categoriaSeleccionada === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => manejarCambioCategoria(cat)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                  activa
+                    ? 'bg-[#3B5BDB] text-white shadow-xs'
+                    : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Estados de carga, error o listado paginado */}
+        {cargando ? (
+          <div className="py-12 flex flex-col items-center justify-center text-[#64748B] gap-2">
+            <Loader2 className="w-6 h-6 animate-spin text-[#3B5BDB]" />
+            <span className="text-sm">Cargando fundamentos desde el servidor...</span>
+          </div>
+        ) : errorApi ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4 flex items-start gap-3 text-red-800">
+            <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <div className="text-sm">
+              <p className="font-semibold">Error de conexión con la API</p>
+              <p className="text-red-700 mt-0.5">{errorApi}</p>
+            </div>
+          </div>
+        ) : !pageData || pageData.content.length === 0 ? (
+          <div className="py-10 text-center rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4">
+            <p className="text-sm font-semibold text-[#334155]">
+              No se encontraron fundamentos publicados con esos filtros
+            </p>
+            <p className="text-xs text-[#64748B] mt-1">
+              Prueba limpiando el buscador o seleccionando la categoría "Todas".
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {pageData.content.map((item) => (
+                <article
+                  key={item.id}
+                  className="group rounded-xl border border-[#E2E8F0] hover:border-[#3B5BDB]/50 bg-[#F8FAFC] hover:bg-white p-5 flex flex-col justify-between transition-all shadow-2xs hover:shadow-sm"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2.5 py-0.5 rounded-md bg-[#F3F0FF] text-[#7048E8] text-[11px] font-bold">
+                        {item.categoria}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] text-[#64748B]">
+                        <Clock className="w-3 h-3" />
+                        {new Date(item.fechaCreacion).toLocaleDateString('es-CL')}
+                      </span>
+                    </div>
+
+                    <h3 className="text-base font-bold text-[#0F172A] group-hover:text-[#3B5BDB] transition-colors line-clamp-2">
+                      {item.titulo}
+                    </h3>
+
+                    <p className="text-xs sm:text-sm text-[#475569] line-clamp-3 leading-relaxed">
+                      {item.descripcion || 'Haz clic en estudiar lección para revisar el contenido detallado.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setFundamentoActivo(item)}
+                    className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-white group-hover:bg-[#3B5BDB] text-[#3B5BDB] group-hover:text-white border border-[#CBD5E1] group-hover:border-[#3B5BDB] text-xs font-semibold transition-colors"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Estudiar fundamento</span>
+                  </button>
+                </article>
+              ))}
+            </div>
+
+            {/* Controles de paginación */}
+            {pageData.totalPages > 1 && (
+              <div className="pt-2 flex items-center justify-between border-t border-[#E2E8F0]">
+                <span className="text-xs text-[#64748B]">
+                  Página <strong>{pageData.number + 1}</strong> de{' '}
+                  <strong>{pageData.totalPages}</strong>
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={pageData.first}
+                    onClick={() => setPaginaActual((p) => Math.max(0, p - 1))}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#334155] disabled:opacity-40 hover:bg-[#F1F5F9]"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    Anterior
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pageData.last}
+                    onClick={() => setPaginaActual((p) => p + 1)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-xs font-semibold text-[#334155] disabled:opacity-40 hover:bg-[#F1F5F9]"
+                  >
+                    Siguiente
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {/* Modal de detalle del fundamento seleccionado */}
+      {fundamentoActivo && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setFundamentoActivo(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#E2E8F0] max-w-2xl w-full max-h-[85vh] flex flex-col shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-start justify-between gap-4 bg-[#F8FAFC]">
+              <div>
+                <span className="px-2.5 py-0.5 rounded-md bg-[#F3F0FF] text-[#7048E8] text-xs font-bold">
+                  {fundamentoActivo.categoria}
+                </span>
+                <h3 className="text-lg sm:text-xl font-bold text-[#0F172A] mt-1.5">
+                  {fundamentoActivo.titulo}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFundamentoActivo(null)}
+                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#0F172A] hover:bg-[#E2E8F0]"
+                aria-label="Cerrar detalle"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-4">
+              {fundamentoActivo.descripcion && (
+                <p className="text-sm text-[#475569] bg-[#F1F5F9] p-3.5 rounded-xl border border-[#E2E8F0]">
+                  {fundamentoActivo.descripcion}
+                </p>
+              )}
+
+              <div
+                className="prose prose-sm max-w-none text-[#1E293B] [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-[#0F172A] [&_h3]:mb-2 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-3 [&_pre]:bg-[#0F172A] [&_pre]:text-slate-100 [&_pre]:p-3.5 [&_pre]:rounded-xl [&_pre]:overflow-x-auto"
+                dangerouslySetInnerHTML={{ __html: fundamentoActivo.contenidoHtml }}
+              />
+            </div>
+
+            <div className="px-6 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setFundamentoActivo(null)}
+                className="px-4 py-2 rounded-xl border border-[#CBD5E1] text-xs sm:text-sm font-semibold text-[#475569] hover:bg-white"
+              >
+                Volver al listado
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFundamentoActivo(null);
+                  onNavigate('catalog');
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#3B5BDB] hover:bg-[#364FC7] text-white text-xs sm:text-sm font-semibold"
+              >
+                <span>Ir a ejercicios prácticos</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MichiCode reassurance */}
       <MichiBubble
@@ -92,7 +376,6 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Mesero -> Controlador */}
           <div className="bg-white rounded-xl border border-[#7048E8]/20 p-5 space-y-2.5">
             <div className="w-10 h-10 rounded-xl bg-[#EDF2FF] text-[#3B5BDB] flex items-center justify-center">
               <UserCheck className="w-5 h-5" />
@@ -107,7 +390,6 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
             </p>
           </div>
 
-          {/* Cocina y Bodega -> Modelo */}
           <div className="bg-white rounded-xl border border-[#7048E8]/20 p-5 space-y-2.5">
             <div className="w-10 h-10 rounded-xl bg-[#F3F0FF] text-[#7048E8] flex items-center justify-center">
               <ChefHat className="w-5 h-5" />
@@ -122,7 +404,6 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
             </p>
           </div>
 
-          {/* Plato servido -> Vista */}
           <div className="bg-white rounded-xl border border-[#7048E8]/20 p-5 space-y-2.5">
             <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] text-[#10B981] flex items-center justify-center">
               <Utensils className="w-5 h-5" />
@@ -149,7 +430,6 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
         </p>
 
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          {/* Step 1 */}
           <div className="flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
               1. Comensal
@@ -163,7 +443,6 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
             <ArrowDown className="w-5 h-5 lg:hidden" />
           </div>
 
-          {/* Step 2 */}
           <div className="flex-1 rounded-xl border-2 border-[#3B5BDB]/30 bg-[#EDF2FF]/60 p-4 text-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#3B5BDB]">
               2. Mesero
@@ -177,7 +456,6 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
             <ArrowDown className="w-5 h-5 lg:hidden" />
           </div>
 
-          {/* Step 3 */}
           <div className="flex-1 rounded-xl border-2 border-[#7048E8]/30 bg-[#F3F0FF]/70 p-4 text-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#7048E8]">
               3. Cocina & Bodega
@@ -194,7 +472,6 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
             <ArrowDown className="w-5 h-5 lg:hidden" />
           </div>
 
-          {/* Step 4 */}
           <div className="flex-1 rounded-xl border-2 border-[#10B981]/30 bg-[#ECFDF5]/70 p-4 text-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#10B981]">
               4. Plato servido

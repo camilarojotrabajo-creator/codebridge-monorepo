@@ -1,10 +1,20 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowRight, Lock, Mail } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  BookOpenCheck,
+  GraduationCap,
+  Loader2,
+  Lock,
+  Mail,
+} from 'lucide-react';
 import { MichiCode } from '../components/MichiCode';
 import { UserRole, ViewId } from '../data/mockData';
+import { authService } from '../services/authService';
+import { ApiError } from '../services/fundamentoService';
 
 interface LoginViewProps {
-  onLoginSuccess: (role: UserRole) => void;
+  onLoginSuccess: (role: UserRole, fullName?: string) => void;
   onNavigate: (view: ViewId) => void;
 }
 
@@ -12,9 +22,12 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onLoginSuccess,
   onNavigate,
 }) => {
+  const [selectedRole, setSelectedRole] = useState<UserRole>('student');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [touched, setTouched] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const emailError =
     touched && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
@@ -26,15 +39,39 @@ export const LoginView: React.FC<LoginViewProps> = ({
       ? 'La contraseña debe tener al menos 6 caracteres.'
       : '';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTouched(true);
+    setApiError(null);
+
     const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
     const validPass = password.trim().length >= 6;
     if (!validEmail || !validPass) return;
 
-    const isTeacher = email.toLowerCase().includes('docente') || email.toLowerCase().includes('prof');
-    onLoginSuccess(isTeacher ? 'teacher' : 'student');
+    setLoading(true);
+    try {
+      const usuario = await authService.login({
+        correo: email.trim(),
+        password: password.trim(),
+      });
+      const mappedRole: UserRole = usuario.rol === 'DOCENTE' ? 'teacher' : 'student';
+
+      if (mappedRole !== selectedRole) {
+        setApiError(
+          `Esta cuenta está registrada como ${
+            usuario.rol === 'DOCENTE' ? 'Docente' : 'Estudiante'
+          }. Cambia el selector superior para ingresar.`
+        );
+        return;
+      }
+
+      onLoginSuccess(mappedRole, usuario.nombreCompleto);
+    } catch (err) {
+      const errData = err as ApiError;
+      setApiError(errData.detail || 'Correo o contraseña incorrectos.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -81,11 +118,62 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <div>
               <p className="text-xs font-bold text-[#3B5BDB]">¡Hola de nuevo!</p>
               <p className="text-xs sm:text-sm text-[#475569] leading-snug mt-0.5">
-                MichiCode te espera para continuar tu ruta de lógica sin ansiedad.
+                Selecciona tu perfil e inicia sesión para continuar.
               </p>
             </div>
           </div>
         </div>
+
+        {/* Selector explícito de rol */}
+        <div className="space-y-1.5">
+          <span className="block text-xs font-semibold text-[#334155]">
+            Ingresar como
+          </span>
+          <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Seleccionar rol de ingreso">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selectedRole === 'student'}
+              onClick={() => {
+                setSelectedRole('student');
+                setApiError(null);
+              }}
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all ${
+                selectedRole === 'student'
+                  ? 'border-[#3B5BDB] bg-[#EDF2FF] text-[#3B5BDB] ring-1 ring-[#3B5BDB]'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1]'
+              }`}
+            >
+              <GraduationCap className="w-4 h-4" />
+              <span>Estudiante</span>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selectedRole === 'teacher'}
+              onClick={() => {
+                setSelectedRole('teacher');
+                setApiError(null);
+              }}
+              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all ${
+                selectedRole === 'teacher'
+                  ? 'border-[#7048E8] bg-[#F3F0FF] text-[#7048E8] ring-1 ring-[#7048E8]'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:border-[#CBD5E1]'
+              }`}
+            >
+              <BookOpenCheck className="w-4 h-4" />
+              <span>Docente</span>
+            </button>
+          </div>
+        </div>
+
+        {apiError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-start gap-2 text-xs sm:text-sm text-red-800">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+            <span>{apiError}</span>
+          </div>
+        )}
 
         {/* Form */}
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -101,7 +189,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="sofia@codebridge.edu"
+                placeholder={
+                  selectedRole === 'teacher'
+                    ? 'docente@codebridge.edu'
+                    : 'estudiante@codebridge.edu'
+                }
                 className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 transition-colors ${
                   emailError
                     ? 'border-[#EF4444] bg-[#FEF2F2]/50 focus:ring-[#EF4444]/25'
@@ -147,34 +239,29 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#3B5BDB] hover:bg-[#364FC7] text-white text-sm font-semibold transition-colors shadow-xs"
+            disabled={loading}
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#3B5BDB] hover:bg-[#364FC7] text-white text-sm font-semibold transition-colors shadow-xs disabled:opacity-50"
           >
-            <span>Ingresar</span>
+            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+            <span>
+              Ingresar como {selectedRole === 'teacher' ? 'Docente' : 'Estudiante'}
+            </span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
         {/* Quick Demo Access */}
-        <div className="pt-2 border-t border-[#F1F5F9] space-y-3">
+        <div className="pt-2 border-t border-[#F1F5F9] space-y-2.5">
           <p className="text-[11px] text-center text-[#64748B] font-medium">
-            Acceso rápido de demostración
+            O usar perfil de demostración sin contraseña
           </p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => onLoginSuccess('student')}
-              className="px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EDF2FF] hover:border-[#3B5BDB]/40 text-xs font-semibold text-[#334155] transition-colors"
-            >
-              Entrar como Estudiante
-            </button>
-            <button
-              type="button"
-              onClick={() => onLoginSuccess('teacher')}
-              className="px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F3F0FF] hover:border-[#7048E8]/40 text-xs font-semibold text-[#334155] transition-colors"
-            >
-              Entrar como Docente
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => onLoginSuccess(selectedRole)}
+            className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EDF2FF] hover:border-[#3B5BDB]/40 text-xs font-semibold text-[#334155] transition-colors"
+          >
+            Acceso rápido demo ({selectedRole === 'teacher' ? 'Carlos · Docente' : 'Sofía · Estudiante'})
+          </button>
         </div>
 
         {/* Link to Register */}

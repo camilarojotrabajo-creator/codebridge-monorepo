@@ -4,12 +4,15 @@ import {
   ArrowRight,
   BookOpenCheck,
   GraduationCap,
+  Loader2,
   Lock,
   Mail,
   User,
 } from 'lucide-react';
 import { MichiCode } from '../components/MichiCode';
 import { UserRole, ViewId } from '../data/mockData';
+import { authService } from '../services/authService';
+import { ApiError } from '../services/fundamentoService';
 
 interface RegisterViewProps {
   onRegisterSuccess: (role: UserRole, fullName: string) => void;
@@ -25,6 +28,8 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<UserRole>('student');
   const [touched, setTouched] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const nameError =
     touched && fullName.trim().length < 3
@@ -39,9 +44,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
       ? 'La contraseña debe tener al menos 6 caracteres.'
       : '';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTouched(true);
+    setApiError(null);
+
     if (
       fullName.trim().length < 3 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
@@ -49,7 +56,23 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
     ) {
       return;
     }
-    onRegisterSuccess(role, fullName.trim());
+
+    setLoading(true);
+    try {
+      const usuario = await authService.register({
+        nombreCompleto: fullName.trim(),
+        correo: email.trim(),
+        password: password.trim(),
+        rol: role === 'teacher' ? 'DOCENTE' : 'ESTUDIANTE',
+      });
+      const mappedRole: UserRole = usuario.rol === 'DOCENTE' ? 'teacher' : 'student';
+      onRegisterSuccess(mappedRole, usuario.nombreCompleto);
+    } catch (err) {
+      const errData = err as ApiError;
+      setApiError(errData.detail || 'No se pudo completar el registro en el servidor.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -72,6 +95,13 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             <MichiCode mood="greeting" size={68} />
           </div>
         </div>
+
+        {apiError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-3 flex items-start gap-2 text-xs sm:text-sm text-red-800">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+            <span>{apiError}</span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {/* Full Name */}
@@ -224,8 +254,10 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#3B5BDB] hover:bg-[#364FC7] text-white text-sm font-semibold transition-colors shadow-xs"
+            disabled={loading}
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#3B5BDB] hover:bg-[#364FC7] text-white text-sm font-semibold transition-colors shadow-xs disabled:opacity-50"
           >
+            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             <span>Crear cuenta</span>
             <ArrowRight className="w-4 h-4" />
           </button>
