@@ -1,0 +1,10 @@
+{
+  "description": "Una plataforma de microaprendizaje para estudiantes en reconversión profesional que enseña lógica y depuración de código con cápsulas breves, analogías y retos interactivos.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
