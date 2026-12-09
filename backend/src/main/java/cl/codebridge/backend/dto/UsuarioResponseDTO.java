@@ -8,5 +8,10 @@ public record UsuarioResponseDTO(
         String nombreCompleto,
         String correo,
         Rol rol,
-        LocalDateTime fechaRegistro
-) {}
+        LocalDateTime fechaRegistro,
+        String token
+) {
+    public UsuarioResponseDTO(Long id, String nombreCompleto, String correo, Rol rol, LocalDateTime fechaRegistro) {
+        this(id, nombreCompleto, correo, rol, fechaRegistro, null);
+    }
+}

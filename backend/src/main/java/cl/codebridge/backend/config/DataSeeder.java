@@ -1,30 +1,53 @@
 package cl.codebridge.backend.config;
 
 import cl.codebridge.backend.model.Fundamento;
+import cl.codebridge.backend.model.Rol;
+import cl.codebridge.backend.model.Usuario;
 import cl.codebridge.backend.repository.FundamentoRepository;
+import cl.codebridge.backend.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Carga datos semilla iniciales para demostración y pruebas del MVP v1.
- */
 @Component
 @RequiredArgsConstructor
 public class DataSeeder implements CommandLineRunner {
 
     private final FundamentoRepository fundamentoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     public void run(String... args) {
+        if (usuarioRepository.count() == 0) {
+            Usuario docenteDemo = Usuario.builder()
+                    .nombreCompleto("Docente CodeBridge")
+                    .correo("docente@codebridge.cl")
+                    .password(passwordEncoder.encode("Docente123*"))
+                    .rol(Rol.DOCENTE)
+                    .activo(true)
+                    .build();
+
+            Usuario estudianteDemo = Usuario.builder()
+                    .nombreCompleto("Estudiante CodeBridge")
+                    .correo("estudiante@codebridge.cl")
+                    .password(passwordEncoder.encode("Estudiante123*"))
+                    .rol(Rol.ESTUDIANTE)
+                    .activo(true)
+                    .build();
+
+            usuarioRepository.saveAll(List.of(docenteDemo, estudianteDemo));
+        }
+
         if (fundamentoRepository.count() == 0) {
             List<Fundamento> iniciales = List.of(
                     Fundamento.builder()
                             .titulo("Variables y Tipos de Datos Primitivos")
                             .descripcion("Comprende cómo se almacenan enteros, decimales, booleanos y texto en memoria.")
-                            .contenidoHtml("<h3>¿Qué es una variable?</h3><p>Es un espacio reservado en memoria con un nombre y un tipo de dato definido.</p><ul><li><strong>int / long:</strong> Números enteros.</li><li><strong>double:</strong> Números con decimales.</li><li><strong>boolean:</strong> Valores lógicos <code>true</code> o <code>false</code>.</li></ul>")
+                            .contenidoHtml("<h3>¿Qué es una variable?</h3><p>Es un espacio reservado en memoria con un nombre y un tipo de dato definido.</p><ul><li><strong>int / long:</strong> Números enteros.</li><li><strong>boolean:</strong> Valores lógicos <code>true</code> o <code>false</code>.</li></ul>")
                             .categoria("Lógica Básica")
                             .publicado(true)
                             .build(),

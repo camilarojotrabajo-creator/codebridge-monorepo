@@ -5,12 +5,26 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: codebridge_db
-      POSTGRES_USER: codebridge_user
-      POSTGRES_PASSWORD: codebridge_pass
+      POSTGRES_USER: ${DB_USERNAME:-codebridge_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-codebridge_pass}
     ports:
       - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  mongodb:
+    image: mongo:7.0
+    container_name: codebridge-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USERNAME:-codebridge_mongo}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-codebridge_mongo_pass}
+      MONGO_INITDB_DATABASE: codebridge_logs
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
 volumes:
   postgres_data:
+  mongo_data:

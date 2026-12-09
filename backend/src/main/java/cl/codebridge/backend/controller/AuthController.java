@@ -3,13 +3,16 @@ package cl.codebridge.backend.controller;
 import cl.codebridge.backend.dto.LoginRequestDTO;
 import cl.codebridge.backend.dto.RegistroRequestDTO;
 import cl.codebridge.backend.dto.UsuarioResponseDTO;
+import cl.codebridge.backend.model.Rol;
 import cl.codebridge.backend.model.Usuario;
 import cl.codebridge.backend.repository.UsuarioRepository;
+import cl.codebridge.backend.security.JwtService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,6 +24,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class AuthController {
 
     private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     @PostMapping("/register")
     public ResponseEntity<UsuarioResponseDTO> registrar(@Valid @RequestBody RegistroRequestDTO request) {
@@ -29,36 +34,43 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya está registrado: " + correoLimpio);
         }
 
+        Rol rolAsignado = request.rol() != null ? request.rol() : Rol.ESTUDIANTE;
+
         Usuario nuevo = Usuario.builder()
                 .nombreCompleto(request.nombreCompleto().trim())
                 .correo(correoLimpio)
-                .password(request.password())
-                .rol(request.rol())
+                .password(passwordEncoder.encode(request.password()))
+                .rol(rolAsignado)
+                .activo(true)
                 .build();
 
         Usuario guardado = usuarioRepository.save(nuevo);
-        return ResponseEntity.status(HttpStatus.CREATED).body(mapear(guardado));
+        String token = jwtService.generarToken(guardado.getCorreo(), guardado.getRol().name());
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapear(guardado, token));
     }
 
     @PostMapping("/login")
     public ResponseEntity<UsuarioResponseDTO> login(@Valid @RequestBody LoginRequestDTO request) {
-        Usuario usuario = usuarioRepository.findByCorreoIgnoreCase(request.correo().trim())
+        Usuario usuario = usuarioRepository.findByCorreoIgnoreCase(request.correo().trim().toLowerCase())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales inválidas"));
 
-        if (!usuario.getPassword().equals(request.password())) {
+        if (!Boolean.TRUE.equals(usuario.getActivo()) || !passwordEncoder.matches(request.password(), usuario.getPassword())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales inválidas");
         }
 
-        return ResponseEntity.ok(mapear(usuario));
+        String rolNombre = usuario.getRol() != null ? usuario.getRol().name() : Rol.ESTUDIANTE.name();
+        String token = jwtService.generarToken(usuario.getCorreo(), rolNombre);
+        return ResponseEntity.ok(mapear(usuario, token));
     }
 
-    private UsuarioResponseDTO mapear(Usuario u) {
+    private UsuarioResponseDTO mapear(Usuario u, String token) {
         return new UsuarioResponseDTO(
                 u.getId(),
                 u.getNombreCompleto(),
                 u.getCorreo(),
                 u.getRol(),
-                u.getFechaRegistro()
+                u.getFechaRegistro(),
+                token
         );
     }
 }

@@ -11,11 +11,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * Controlador REST que expone los endpoints paginados para la gestión y consulta de fundamentos.
- */
+import java.time.LocalDateTime;
+
 @RestController
 @RequestMapping("/api/fundamentos")
 @CrossOrigin(origins = "http://localhost:8443")
@@ -24,9 +24,6 @@ public class FundamentoController {
 
     private final FundamentoService fundamentoService;
 
-    /**
-     * Lista los fundamentos publicados con filtros opcionales y paginación (vista estudiante).
-     */
     @GetMapping
     public ResponseEntity<Page<FundamentoResponseDTO>> listarPublicados(
             @RequestParam(required = false) String categoria,
@@ -35,10 +32,8 @@ public class FundamentoController {
         return ResponseEntity.ok(fundamentoService.listarPublicados(categoria, busqueda, pageable));
     }
 
-    /**
-     * Lista todos los fundamentos incluyendo borradores/desactivados (panel docente).
-     */
     @GetMapping("/todos")
+    @PreAuthorize("hasRole('DOCENTE')")
     public ResponseEntity<Page<FundamentoResponseDTO>> listarTodos(
             @RequestParam(required = false) String categoria,
             @RequestParam(required = false) String busqueda,
@@ -46,47 +41,42 @@ public class FundamentoController {
         return ResponseEntity.ok(fundamentoService.listarTodos(categoria, busqueda, pageable));
     }
 
-    /**
-     * Obtiene el detalle completo de un fundamento por su identificador.
-     */
     @GetMapping("/{id}")
     public ResponseEntity<FundamentoResponseDTO> obtenerPorId(@PathVariable Long id) {
         return ResponseEntity.ok(fundamentoService.obtenerPorId(id));
     }
 
-    /**
-     * Crea un nuevo fundamento validando sus campos y evitando títulos duplicados.
-     */
     @PostMapping
+    @PreAuthorize("hasRole('DOCENTE')")
     public ResponseEntity<FundamentoResponseDTO> crear(@Valid @RequestBody FundamentoRequestDTO request) {
         FundamentoResponseDTO creado = fundamentoService.crear(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 
-    /**
-     * Actualiza un fundamento existente.
-     */
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('DOCENTE')")
     public ResponseEntity<FundamentoResponseDTO> actualizar(
             @PathVariable Long id,
             @Valid @RequestBody FundamentoRequestDTO request) {
         return ResponseEntity.ok(fundamentoService.actualizar(id, request));
     }
 
-    /**
-     * Alterna el estado de publicación (publicado / desactivado) de un fundamento.
-     */
     @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasRole('DOCENTE')")
     public ResponseEntity<FundamentoResponseDTO> cambiarEstado(@PathVariable Long id) {
         return ResponseEntity.ok(fundamentoService.cambiarEstadoPublicacion(id));
     }
 
-    /**
-     * Elimina un fundamento por su identificador.
-     */
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('DOCENTE')")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         fundamentoService.eliminar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/restaurar")
+    @PreAuthorize("hasRole('DOCENTE')")
+    public ResponseEntity<FundamentoResponseDTO> restaurar(@PathVariable Long id) {
+        return ResponseEntity.ok(fundamentoService.restaurar(id));
     }
 }

@@ -5,9 +5,6 @@ import cl.codebridge.backend.dto.FundamentoResponseDTO;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-/**
- * Contrato de negocio para la gestión de fundamentos conceptuales.
- */
 public interface FundamentoService {
 
     Page<FundamentoResponseDTO> listarPublicados(String categoria, String busqueda, Pageable pageable);
@@ -23,4 +20,6 @@ public interface FundamentoService {
     FundamentoResponseDTO cambiarEstadoPublicacion(Long id);
 
     void eliminar(Long id);
+
+    FundamentoResponseDTO restaurar(Long id);
 }

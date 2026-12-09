@@ -12,9 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Implementación de reglas de negocio para los fundamentos de aprendizaje.
- */
+import java.time.LocalDateTime;
+
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -54,6 +53,7 @@ public class FundamentoServiceImpl implements FundamentoService {
                 .contenidoHtml(request.contenidoHtml())
                 .categoria(request.categoria().trim())
                 .publicado(request.publicado() != null ? request.publicado() : true)
+                .eliminado(false)
                 .build();
 
         return mapearAResponse(fundamentoRepository.save(nuevo));
@@ -84,17 +84,26 @@ public class FundamentoServiceImpl implements FundamentoService {
     @Transactional
     public FundamentoResponseDTO cambiarEstadoPublicacion(Long id) {
         Fundamento existente = buscarEntidadPorId(id);
-        existente.setPublicado(!existente.getPublicado());
+        existente.setPublicado(!Boolean.TRUE.equals(existente.getPublicado()));
         return mapearAResponse(fundamentoRepository.save(existente));
     }
 
     @Override
     @Transactional
     public void eliminar(Long id) {
-        if (!fundamentoRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fundamento no encontrado con ID: " + id);
-        }
-        fundamentoRepository.deleteById(id);
+        Fundamento existente = buscarEntidadPorId(id);
+        existente.setEliminado(true);
+        existente.setFechaEliminacion(LocalDateTime.now());
+        fundamentoRepository.save(existente);
+    }
+
+    @Override
+    @Transactional
+    public FundamentoResponseDTO restaurar(Long id) {
+        Fundamento existente = buscarEntidadPorId(id);
+        existente.setEliminado(false);
+        existente.setFechaEliminacion(null);
+        return mapearAResponse(fundamentoRepository.save(existente));
     }
 
     private Fundamento buscarEntidadPorId(Long id) {

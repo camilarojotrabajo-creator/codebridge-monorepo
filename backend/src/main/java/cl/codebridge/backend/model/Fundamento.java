@@ -1,12 +1,20 @@
 package cl.codebridge.backend.model;
 
+import cl.codebridge.backend.validation.CodigoRecursoValido;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import lombok.*;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "fundamentos")
+@EntityListeners(AuditingEntityListener.class)
 @Getter
 @Setter
 @NoArgsConstructor
@@ -18,7 +26,11 @@ public class Fundamento {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @NotBlank(message = "El título es obligatorio")
+    @CodigoRecursoValido
+    @Column(length = 20)
+    private String codigo;
+
+    @NotBlank(message = "{recurso.titulo.obligatorio}")
     @Column(nullable = false)
     private String titulo;
 
@@ -36,11 +48,33 @@ public class Fundamento {
     @Column(nullable = false)
     private Boolean publicado = true;
 
+    @Builder.Default
+    @Column(nullable = false)
+    private Boolean eliminado = false;
+
+    @Column(name = "fecha_eliminacion")
+    private LocalDateTime fechaEliminacion;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "curso_id")
+    private Curso curso;
+
+    @Version
+    private Long version;
+
+    @CreatedDate
     @Column(name = "fecha_creacion", updatable = false)
     private LocalDateTime fechaCreacion;
 
-    @PrePersist
-    protected void onCreate() {
-        this.fechaCreacion = LocalDateTime.now();
-    }
+    @LastModifiedDate
+    @Column(name = "fecha_actualizacion")
+    private LocalDateTime fechaActualizacion;
+
+    @CreatedBy
+    @Column(name = "creado_por", length = 150, updatable = false)
+    private String creadoPor;
+
+    @LastModifiedBy
+    @Column(name = "modificado_por", length = 150)
+    private String modificadoPor;
 }
