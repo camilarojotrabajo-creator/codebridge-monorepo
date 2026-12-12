@@ -4,23 +4,23 @@ import cl.codebridge.backend.controller.TrazaInteraccionController.TrazaRequestD
 import cl.codebridge.backend.document.TrazaInteraccion;
 import cl.codebridge.backend.repository.TrazaInteraccionRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class TrazaInteraccionServiceImpl implements TrazaInteraccionService {
 
     private final TrazaInteraccionRepository trazaInteraccionRepository;
 
     @Override
-    @Transactional
     public TrazaInteraccion registrarTraza(String correoUsuario, TrazaRequestDTO request) {
         if (correoUsuario == null || correoUsuario.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no autenticado");
@@ -47,7 +47,15 @@ public class TrazaInteraccionServiceImpl implements TrazaInteraccionService {
                 .fechaEvento(LocalDateTime.now())
                 .build();
 
-        return trazaInteraccionRepository.save(traza);
+        try {
+            return trazaInteraccionRepository.save(traza);
+        } catch (DataAccessException ex) {
+            log.warn("MongoDB no disponible al registrar traza para {}: {}", correoUsuario, ex.getMessage());
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "El servicio de historial NoSQL (MongoDB) no está disponible temporalmente. El resto de la plataforma sigue operativo."
+            );
+        }
     }
 
     @Override
@@ -55,11 +63,27 @@ public class TrazaInteraccionServiceImpl implements TrazaInteraccionService {
         if (correoUsuario == null || correoUsuario.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no autenticado");
         }
-        return trazaInteraccionRepository.findByCorreoUsuarioOrderByFechaEventoDesc(correoUsuario.trim().toLowerCase());
+        try {
+            return trazaInteraccionRepository.findByCorreoUsuarioOrderByFechaEventoDesc(correoUsuario.trim().toLowerCase());
+        } catch (DataAccessException ex) {
+            log.warn("MongoDB no disponible al consultar trazas de {}: {}", correoUsuario, ex.getMessage());
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "El servicio de historial NoSQL (MongoDB) no está disponible temporalmente."
+            );
+        }
     }
 
     @Override
     public List<TrazaInteraccion> listarRecientesDocente() {
-        return trazaInteraccionRepository.findTop50ByOrderByFechaEventoDesc();
+        try {
+            return trazaInteraccionRepository.findTop50ByOrderByFechaEventoDesc();
+        } catch (DataAccessException ex) {
+            log.warn("MongoDB no disponible al listar trazas recientes: {}", ex.getMessage());
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "El servicio de historial NoSQL (MongoDB) no está disponible temporalmente."
+            );
+        }
     }
 }

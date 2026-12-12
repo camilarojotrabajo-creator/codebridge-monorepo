@@ -9,5 +9,9 @@ public record FundamentoResponseDTO(
         String contenidoHtml,
         String categoria,
         Boolean publicado,
-        LocalDateTime fechaCreacion
+        LocalDateTime fechaCreacion,
+        LocalDateTime fechaActualizacion,
+        String creadoPor,
+        String modificadoPor,
+        Long version
 ) {}

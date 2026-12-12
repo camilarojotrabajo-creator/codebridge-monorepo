@@ -119,7 +119,11 @@ public class FundamentoServiceImpl implements FundamentoService {
                 f.getContenidoHtml(),
                 f.getCategoria(),
                 f.getPublicado(),
-                f.getFechaCreacion()
+                f.getFechaCreacion(),
+                f.getFechaActualizacion(),
+                f.getCreadoPor(),
+                f.getModificadoPor(),
+                f.getVersion()
         );
     }
 }

@@ -6,6 +6,10 @@ export interface FundamentoDTO {
   categoria: string;
   publicado: boolean;
   fechaCreacion: string;
+  fechaActualizacion?: string;
+  creadoPor?: string;
+  modificadoPor?: string;
+  version?: number;
 }
 
 export interface FundamentoRequest {
@@ -35,6 +39,22 @@ export interface ApiError {
 
 const API_BASE_URL = 'http://localhost:8081/api/fundamentos';
 
+function getAuthHeaders(includeJson = false): HeadersInit {
+  const token =
+    localStorage.getItem('codebridge_token') ||
+    localStorage.getItem('token') ||
+    localStorage.getItem('jwt');
+
+  const headers: Record<string, string> = {};
+  if (includeJson) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 async function handleResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let errorData: ApiError = {
@@ -63,7 +83,6 @@ async function handleResponse<T>(response: Response): Promise<T> {
 }
 
 export const fundamentoService = {
-  // Lista fundamentos publicados con filtros y paginación (vista estudiante)
   async listarPublicados(params: {
     categoria?: string;
     busqueda?: string;
@@ -76,11 +95,12 @@ export const fundamentoService = {
     query.append('page', String(params.page ?? 0));
     query.append('size', String(params.size ?? 9));
 
-    const res = await fetch(`${API_BASE_URL}?${query.toString()}`);
+    const res = await fetch(`${API_BASE_URL}?${query.toString()}`, {
+      headers: getAuthHeaders(false),
+    });
     return handleResponse<PageResponse<FundamentoDTO>>(res);
   },
 
-  // Lista todos los fundamentos incluyendo borradores (panel docente)
   async listarTodos(params: {
     categoria?: string;
     busqueda?: string;
@@ -93,49 +113,58 @@ export const fundamentoService = {
     query.append('page', String(params.page ?? 0));
     query.append('size', String(params.size ?? 10));
 
-    const res = await fetch(`${API_BASE_URL}/todos?${query.toString()}`);
+    const res = await fetch(`${API_BASE_URL}/todos?${query.toString()}`, {
+      headers: getAuthHeaders(false),
+    });
     return handleResponse<PageResponse<FundamentoDTO>>(res);
   },
 
-  // Obtiene un fundamento por ID
   async obtenerPorId(id: number): Promise<FundamentoDTO> {
-    const res = await fetch(`${API_BASE_URL}/${id}`);
+    const res = await fetch(`${API_BASE_URL}/${id}`, {
+      headers: getAuthHeaders(false),
+    });
     return handleResponse<FundamentoDTO>(res);
   },
 
-  // Crea un nuevo fundamento
   async crear(data: FundamentoRequest): Promise<FundamentoDTO> {
     const res = await fetch(API_BASE_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(true),
       body: JSON.stringify(data),
     });
     return handleResponse<FundamentoDTO>(res);
   },
 
-  // Actualiza un fundamento existente
   async actualizar(id: number, data: FundamentoRequest): Promise<FundamentoDTO> {
     const res = await fetch(`${API_BASE_URL}/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders(true),
       body: JSON.stringify(data),
     });
     return handleResponse<FundamentoDTO>(res);
   },
 
-  // Publica o desactiva un fundamento
   async cambiarEstado(id: number): Promise<FundamentoDTO> {
     const res = await fetch(`${API_BASE_URL}/${id}/estado`, {
       method: 'PATCH',
+      headers: getAuthHeaders(false),
     });
     return handleResponse<FundamentoDTO>(res);
   },
 
-  // Elimina un fundamento
   async eliminar(id: number): Promise<void> {
     const res = await fetch(`${API_BASE_URL}/${id}`, {
       method: 'DELETE',
+      headers: getAuthHeaders(false),
     });
     return handleResponse<void>(res);
+  },
+
+  async restaurar(id: number): Promise<FundamentoDTO> {
+    const res = await fetch(`${API_BASE_URL}/${id}/restaurar`, {
+      method: 'PATCH',
+      headers: getAuthHeaders(false),
+    });
+    return handleResponse<FundamentoDTO>(res);
   },
 };

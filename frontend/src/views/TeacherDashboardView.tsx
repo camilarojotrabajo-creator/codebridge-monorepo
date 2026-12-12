@@ -396,7 +396,28 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
                       <p className="text-xs text-[#64748B] line-clamp-1">{item.descripcion}</p>
                     )}
                   </div>
+                  {item.descripcion && (
+                      <p className="text-xs text-[#64748B] line-clamp-1">{item.descripcion}</p>
+                    )}
 
+                    <p className="text-[11px] text-[#64748B] pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span>
+                        Creado por: <strong className="text-[#334155]">{item.creadoPor || 'sistema'}</strong>
+                      </span>
+                      <span>·</span>
+                      <span>
+                        Última edición: <strong className="text-[#334155]">{item.modificadoPor || 'sistema'}</strong>
+                        {item.fechaActualizacion
+                          ? ` (${new Date(item.fechaActualizacion).toLocaleString('es-CL')})`
+                          : ''}
+                      </span>
+                      {typeof item.version === 'number' && (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono text-[#7048E8]">v{item.version}</span>
+                        </>
+                      )}
+                    </p>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
