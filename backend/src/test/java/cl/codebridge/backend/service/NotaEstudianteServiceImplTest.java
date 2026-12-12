@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -123,5 +124,59 @@ class NotaEstudianteServiceImplTest {
         assertEquals(101L, creada.id());
         assertEquals("Nueva nota", creada.titulo());
         verify(notaEstudianteRepository, times(1)).save(any(NotaEstudiante.class));
+    }
+
+    @Test
+    void listarMias_cuandoExistenNotas_retornaListaMapeada() {
+        when(notaEstudianteRepository.findByEstudianteCorreoIgnoreCaseAndEliminadoFalse("estudiante1@codebridge.cl"))
+                .thenReturn(List.of(notaExistente));
+
+        List<NotaEstudianteResponseDTO> lista = notaEstudianteService.listarMias("estudiante1@codebridge.cl");
+
+        assertEquals(1, lista.size());
+        assertEquals(100L, lista.get(0).id());
+        assertEquals("Resumen JPA", lista.get(0).titulo());
+    }
+
+    @Test
+    void actualizarMia_cuandoEsDuenoYDatosValidos_actualizaYRetornaNota() {
+        NotaEstudianteRequestDTO request = new NotaEstudianteRequestDTO(
+                "Resumen JPA actualizado",
+                "Contenido actualizado",
+                10L,
+                true
+        );
+
+        when(notaEstudianteRepository.findByIdAndEliminadoFalse(100L))
+                .thenReturn(Optional.of(notaExistente));
+        when(fundamentoRepository.findById(10L))
+                .thenReturn(Optional.of(fundamento));
+        when(notaEstudianteRepository.save(any(NotaEstudiante.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        NotaEstudianteResponseDTO actualizada = notaEstudianteService.actualizarMia(
+                100L,
+                "estudiante1@codebridge.cl",
+                request
+        );
+
+        assertEquals("Resumen JPA actualizado", actualizada.titulo());
+        assertEquals("Contenido actualizado", actualizada.contenido());
+        assertTrue(actualizada.comprendido());
+        verify(notaEstudianteRepository, times(1)).save(notaExistente);
+    }
+
+    @Test
+    void eliminarMia_cuandoEsDueno_aplicaBorradoLogico() {
+        when(notaEstudianteRepository.findByIdAndEliminadoFalse(100L))
+                .thenReturn(Optional.of(notaExistente));
+        when(notaEstudianteRepository.save(any(NotaEstudiante.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        notaEstudianteService.eliminarMia(100L, "estudiante1@codebridge.cl");
+
+        assertTrue(notaExistente.getEliminado());
+        assertNotNull(notaExistente.getFechaEliminacion());
+        verify(notaEstudianteRepository, times(1)).save(notaExistente);
     }
 }
