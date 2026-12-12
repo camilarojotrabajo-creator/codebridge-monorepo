@@ -32,7 +32,7 @@ public class NotaEstudiante {
     @NotBlank(message = "El contenido del apunte es obligatorio")
     @Column(columnDefinition = "TEXT", nullable = false)
     private String contenido;
-
+    
     @Builder.Default
     @Column(nullable = false)
     private Boolean comprendido = false;
@@ -48,6 +48,9 @@ public class NotaEstudiante {
     @Builder.Default
     @Column(nullable = false)
     private Boolean eliminado = false;
+
+    @Column(name = "fecha_eliminacion")
+    private LocalDateTime fechaEliminacion;
 
     @CreatedDate
     @Column(name = "fecha_creacion", updatable = false)

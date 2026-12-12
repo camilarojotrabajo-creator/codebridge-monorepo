@@ -3,6 +3,8 @@ package cl.codebridge.backend.controller;
 import cl.codebridge.backend.dto.LoginRequestDTO;
 import cl.codebridge.backend.dto.RegistroRequestDTO;
 import cl.codebridge.backend.dto.UsuarioResponseDTO;
+import cl.codebridge.backend.model.Docente;
+import cl.codebridge.backend.model.Estudiante;
 import cl.codebridge.backend.model.Rol;
 import cl.codebridge.backend.model.Usuario;
 import cl.codebridge.backend.repository.UsuarioRepository;
@@ -35,14 +37,28 @@ public class AuthController {
         }
 
         Rol rolAsignado = request.rol() != null ? request.rol() : Rol.ESTUDIANTE;
+        String nombreLimpio = request.nombreCompleto().trim();
+        String passwordHash = passwordEncoder.encode(request.password());
 
-        Usuario nuevo = Usuario.builder()
-                .nombreCompleto(request.nombreCompleto().trim())
-                .correo(correoLimpio)
-                .password(passwordEncoder.encode(request.password()))
-                .rol(rolAsignado)
-                .activo(true)
-                .build();
+        Usuario nuevo;
+        if (rolAsignado == Rol.DOCENTE) {
+            nuevo = Docente.builder()
+                    .nombreCompleto(nombreLimpio)
+                    .correo(correoLimpio)
+                    .password(passwordHash)
+                    .rol(Rol.DOCENTE)
+                    .activo(true)
+                    .build();
+        } else {
+            rolAsignado = Rol.ESTUDIANTE;
+            nuevo = Estudiante.builder()
+                    .nombreCompleto(nombreLimpio)
+                    .correo(correoLimpio)
+                    .password(passwordHash)
+                    .rol(Rol.ESTUDIANTE)
+                    .activo(true)
+                    .build();
+        }
 
         Usuario guardado = usuarioRepository.save(nuevo);
         String token = jwtService.generarToken(guardado.getCorreo(), guardado.getRol().name());
