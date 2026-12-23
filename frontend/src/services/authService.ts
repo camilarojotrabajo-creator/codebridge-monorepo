@@ -8,6 +8,7 @@ export interface UsuarioResponse {
   correo: string;
   rol: BackendRol;
   fechaRegistro: string;
+  token?: string;
 }
 
 export interface RegistroRequest {
@@ -23,6 +24,13 @@ export interface LoginRequest {
 }
 
 const AUTH_API_URL = 'http://localhost:8081/api/auth';
+const TOKEN_KEY = 'codebridge_token';
+
+function saveToken(data: UsuarioResponse) {
+  if (data.token) {
+    localStorage.setItem(TOKEN_KEY, data.token);
+  }
+}
 
 async function handleAuthResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
@@ -54,7 +62,9 @@ export const authService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    return handleAuthResponse<UsuarioResponse>(res);
+    const result = await handleAuthResponse<UsuarioResponse>(res);
+    saveToken(result);
+    return result;
   },
 
   async login(data: LoginRequest): Promise<UsuarioResponse> {
@@ -63,6 +73,12 @@ export const authService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    return handleAuthResponse<UsuarioResponse>(res);
+    const result = await handleAuthResponse<UsuarioResponse>(res);
+    saveToken(result);
+    return result;
+  },
+
+  logout() {
+    localStorage.removeItem(TOKEN_KEY);
   },
 };

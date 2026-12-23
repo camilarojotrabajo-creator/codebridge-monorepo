@@ -15,7 +15,7 @@ import { authService } from '../services/authService';
 import { ApiError } from '../services/fundamentoService';
 
 interface RegisterViewProps {
-  onRegisterSuccess: (role: UserRole, fullName: string) => void;
+  onRegisterSuccess: (role: UserRole, fullName: string, email?: string) => void;
   onNavigate: (view: ViewId) => void;
 }
 
@@ -66,7 +66,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         rol: role === 'teacher' ? 'DOCENTE' : 'ESTUDIANTE',
       });
       const mappedRole: UserRole = usuario.rol === 'DOCENTE' ? 'teacher' : 'student';
-      onRegisterSuccess(mappedRole, usuario.nombreCompleto);
+      onRegisterSuccess(mappedRole, usuario.nombreCompleto, usuario.correo);
     } catch (err) {
       const errData = err as ApiError;
       setApiError(errData.detail || 'No se pudo completar el registro en el servidor.');
@@ -103,7 +103,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate autoComplete="off" className="space-y-4">
           {/* Full Name */}
           <div className="space-y-1.5">
             <label htmlFor="reg-name" className="block text-xs font-semibold text-[#334155]">
@@ -112,17 +112,18 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             <div className="relative">
               <User className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                id="reg-name"
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Ej. Sofía Morales"
-                className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 ${
+               id="reg-name"
+               type="text"
+               autoComplete="off"
+               value={fullName}
+               onChange={(e) => setFullName(e.target.value)}
+               placeholder="Escribe tu nombre y apellido"
+               className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 ${
                   nameError
                     ? 'border-[#EF4444] bg-[#FEF2F2]/50 focus:ring-[#EF4444]/25'
                     : 'border-[#E2E8F0] bg-[#F8FAFC] focus:ring-[#3B5BDB]/25 focus:border-[#3B5BDB]'
-                }`}
-              />
+                 }`}
+               />
             </div>
             {nameError && (
               <p className="flex items-center gap-1.5 text-xs text-[#EF4444] font-medium">
@@ -142,6 +143,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               <input
                 id="reg-email"
                 type="email"
+                autoComplete="off"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nombre@instituto.edu"
@@ -170,6 +172,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               <input
                 id="reg-pass"
                 type="password"
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Mínimo 6 caracteres"

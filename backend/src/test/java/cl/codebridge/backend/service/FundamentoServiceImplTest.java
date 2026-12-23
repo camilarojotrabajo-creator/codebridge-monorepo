@@ -74,7 +74,8 @@ class FundamentoServiceImplTest {
                 "Desacopla componentes",
                 "<p>DI</p>",
                 "Spring",
-                true
+                true,
+                "Como un enchufe universal: conectas distintos electrodomésticos sin recablear la casa"
         );
 
         when(fundamentoRepository.existsByTituloIgnoreCase("Inyección de Dependencias")).thenReturn(false);

@@ -14,8 +14,10 @@ import {
   Loader2,
   Plus,
   Search,
+  Sparkles,
   Trash2,
   TrendingUp,
+  Users,
   X,
 } from 'lucide-react';
 import { MichiCode } from '../components/MichiCode';
@@ -30,9 +32,16 @@ import {
 
 interface TeacherDashboardViewProps {
   capsules: Capsule[];
+  userEmail?: string;
   onNavigate: (view: ViewId) => void;
   onCreateNew: () => void;
   onEditCapsule: (capsuleId: string) => void;
+}
+
+interface EstudianteDTO {
+  id: number;
+  nombreCompleto: string;
+  correo: string;
 }
 
 const CATEGORIAS_FUNDAMENTO = [
@@ -43,8 +52,11 @@ const CATEGORIAS_FUNDAMENTO = [
   'Base de Datos',
 ];
 
+const EXCLUSIONES_KEY = 'codebridge_exclusiones_fundamentos';
+
 export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
   capsules,
+  userEmail,
   onNavigate,
   onCreateNew,
   onEditCapsule,
@@ -63,7 +75,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
   const [pagina, setPagina] = useState(0);
   const [cargando, setCargando] = useState(true);
 
-  // Notificaciones flash / toast tras cada acción (rúbrica 1.4)
+  // Notificaciones flash / toast tras cada acción
   const [notificacion, setNotificacion] = useState<{
     tipo: 'exito' | 'error';
     mensaje: string;
@@ -74,6 +86,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [formTitulo, setFormTitulo] = useState('');
   const [formDescripcion, setFormDescripcion] = useState('');
+  const [formAnalogia, setFormAnalogia] = useState('');
   const [formContenidoHtml, setFormContenidoHtml] = useState('');
   const [formCategoria, setFormCategoria] = useState('Lógica Básica');
   const [formPublicado, setFormPublicado] = useState(true);
@@ -81,9 +94,22 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
   const [errorGeneralForm, setErrorGeneralForm] = useState<string | null>(null);
   const [guardandoForm, setGuardandoForm] = useState(false);
 
-  // Estado de confirmación antes de eliminar (rúbrica 4.3)
+  // Estado de confirmación antes de eliminar
   const [fundamentoAEliminar, setFundamentoAEliminar] = useState<FundamentoDTO | null>(null);
   const [eliminando, setEliminando] = useState(false);
+
+  // Estado para controlar exclusiones por estudiante (visible para todos por defecto)
+  const [fundamentoAAsignar, setFundamentoAAsignar] = useState<FundamentoDTO | null>(null);
+  const [estudiantes, setEstudiantes] = useState<EstudianteDTO[]>([]);
+  const [cargandoEstudiantes, setCargandoEstudiantes] = useState(false);
+  const [exclusiones, setExclusiones] = useState<Record<string, string[]>>(() => {
+    try {
+      const raw = localStorage.getItem(EXCLUSIONES_KEY);
+      return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+    } catch {
+      return {};
+    }
+  });
 
   const mostrarNotificacion = (tipo: 'exito' | 'error', mensaje: string) => {
     setNotificacion({ tipo, mensaje });
@@ -121,6 +147,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
     setEditandoId(null);
     setFormTitulo('');
     setFormDescripcion('');
+    setFormAnalogia('');
     setFormContenidoHtml('<h3>Concepto clave</h3>\n<p>Escribe aquí la explicación teórica...</p>');
     setFormCategoria('Lógica Básica');
     setFormPublicado(true);
@@ -133,6 +160,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
     setEditandoId(item.id);
     setFormTitulo(item.titulo);
     setFormDescripcion(item.descripcion ?? '');
+    setFormAnalogia(item.analogia ?? '');
     setFormContenidoHtml(item.contenidoHtml);
     setFormCategoria(item.categoria);
     setFormPublicado(item.publicado);
@@ -141,16 +169,52 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
     setModalFormAbierto(true);
   };
 
+  const abrirModalAsignar = async (item: FundamentoDTO) => {
+    setFundamentoAAsignar(item);
+    setCargandoEstudiantes(true);
+    try {
+      const token = localStorage.getItem('codebridge_token');
+      const res = await fetch('http://localhost:8081/api/usuarios/estudiantes', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        throw new Error('No se pudo obtener la lista de estudiantes.');
+      }
+      const data = (await res.json()) as EstudianteDTO[];
+      setEstudiantes(data);
+    } catch {
+      mostrarNotificacion('error', 'No se pudo cargar la lista de estudiantes desde el backend.');
+    } finally {
+      setCargandoEstudiantes(false);
+    }
+  };
+
+  const toggleVisibilidadEstudiante = (fundamentoId: number, correo: string) => {
+    const key = String(fundamentoId);
+    const actualesExcluidos = exclusiones[key] ?? [];
+    const estaExcluido = actualesExcluidos.includes(correo);
+
+    const nuevosExcluidos = estaExcluido
+      ? actualesExcluidos.filter((c) => c !== correo)
+      : [...actualesExcluidos, correo];
+
+    const actualizado = { ...exclusiones, [key]: nuevosExcluidos };
+    setExclusiones(actualizado);
+    localStorage.setItem(EXCLUSIONES_KEY, JSON.stringify(actualizado));
+  };
+
   const manejarGuardarFundamento = async (e: React.FormEvent) => {
     e.preventDefault();
     setErroresCampo({});
     setErrorGeneralForm(null);
 
-    // Validación rápida en cliente (conservando datos escritos)
     const erroresLocales: Record<string, string> = {};
     if (!formTitulo.trim()) erroresLocales.titulo = 'El título es obligatorio';
     if (!formContenidoHtml.trim()) erroresLocales.contenidoHtml = 'El contenido HTML es obligatorio';
     if (!formCategoria.trim()) erroresLocales.categoria = 'La categoría es obligatoria';
+    if (formAnalogia.trim().length > 600) {
+      erroresLocales.analogia = 'La analogía no puede superar los 600 caracteres';
+    }
 
     if (Object.keys(erroresLocales).length > 0) {
       setErroresCampo(erroresLocales);
@@ -161,6 +225,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
     const payload: FundamentoRequest = {
       titulo: formTitulo.trim(),
       descripcion: formDescripcion.trim(),
+      analogia: formAnalogia.trim() || undefined,
       contenidoHtml: formContenidoHtml,
       categoria: formCategoria,
       publicado: formPublicado,
@@ -218,6 +283,20 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
       setEliminando(false);
     }
   };
+
+  const isLegacyTeacher =
+    (userEmail ?? '').toLowerCase().includes('docente_claudio') ||
+    (userEmail ?? '').toLowerCase().includes('carlos');
+
+  const fundamentosVisibles = fundamentosPage
+    ? fundamentosPage.content.filter((item) => {
+        if (isLegacyTeacher) return true;
+        return (
+          (item.creadoPor ?? '').toLowerCase() ===
+          (userEmail ?? '').trim().toLowerCase()
+        );
+      })
+    : [];
 
   return (
     <div className="space-y-6 sm:space-y-8">
@@ -300,11 +379,9 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
             <h2 className="text-lg font-bold text-[#0F172A] flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-[#3B5BDB]" />
               <span>Gestión de Fundamentos Conceptuales</span>
-              {fundamentosPage && (
-                <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[#EDF2FF] text-[#3B5BDB]">
-                  {fundamentosPage.totalElements} en BD
-                </span>
-              )}
+              <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[#EDF2FF] text-[#3B5BDB]">
+                {fundamentosVisibles.length} visibles
+              </span>
             </h2>
             <p className="text-xs sm:text-sm text-[#64748B] mt-0.5">
               Crea, edita, publica/desactiva o elimina lecciones teóricas conectadas a Spring Boot.
@@ -350,10 +427,10 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
             <Loader2 className="w-6 h-6 animate-spin text-[#3B5BDB]" />
             <span className="text-sm">Sincronizando con PostgreSQL...</span>
           </div>
-        ) : !fundamentosPage || fundamentosPage.content.length === 0 ? (
+        ) : fundamentosVisibles.length === 0 ? (
           <div className="py-10 text-center rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4">
             <p className="text-sm font-semibold text-[#334155]">
-              No hay fundamentos que coincidan con la búsqueda
+              Aún no tienes fundamentos creados en tu cuenta
             </p>
             <button
               type="button"
@@ -367,100 +444,123 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
         ) : (
           <>
             <div className="divide-y divide-[#E2E8F0] border border-[#E2E8F0] rounded-xl overflow-hidden">
-              {fundamentosPage.content.map((item) => (
-                <div
-                  key={item.id}
-                  className="p-4 bg-white hover:bg-[#F8FAFC] flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors"
-                >
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                          item.publicado
-                            ? 'bg-[#ECFDF5] text-[#10B981]'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
-                        }`}
-                      >
-                        {item.publicado ? 'Publicado' : 'Borrador (Oculto)'}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-[#F3F0FF] text-[#7048E8] text-[11px] font-semibold">
-                        {item.categoria}
-                      </span>
-                      <span className="text-[11px] text-[#94A3B8]">ID #{item.id}</span>
+              {fundamentosVisibles.map((item) => {
+                const ocultosCount = (exclusiones[String(item.id)] ?? []).length;
+                return (
+                  <div
+                    key={item.id}
+                    className="p-4 bg-white hover:bg-[#F8FAFC] flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors"
+                  >
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                            item.publicado
+                              ? 'bg-[#ECFDF5] text-[#10B981]'
+                              : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          }`}
+                        >
+                          {item.publicado ? 'Publicado' : 'Borrador (Oculto)'}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-[#F3F0FF] text-[#7048E8] text-[11px] font-semibold">
+                          {item.categoria}
+                        </span>
+                        <span className="text-[11px] text-[#94A3B8]">ID #{item.id}</span>
+                        {item.analogia && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EDF2FF] text-[#3B5BDB] text-[11px] font-semibold">
+                            <Sparkles className="w-3 h-3" />
+                            Con analogía
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="text-sm sm:text-base font-bold text-[#0F172A] truncate">
+                        {item.titulo}
+                      </h3>
+                      {item.descripcion && (
+                        <p className="text-xs text-[#64748B] line-clamp-1">{item.descripcion}</p>
+                      )}
+
+                      <p className="text-[11px] text-[#64748B] pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span>
+                          Creado por:{' '}
+                          <strong className="text-[#334155]">{item.creadoPor || 'sistema'}</strong>
+                        </span>
+                        <span>·</span>
+                        <span>
+                          Última edición:{' '}
+                          <strong className="text-[#334155]">
+                            {item.modificadoPor || 'sistema'}
+                          </strong>
+                          {item.fechaActualizacion
+                            ? ` (${new Date(item.fechaActualizacion).toLocaleString('es-CL')})`
+                            : ''}
+                        </span>
+                        {typeof item.version === 'number' && (
+                          <>
+                            <span>·</span>
+                            <span className="font-mono text-[#7048E8]">v{item.version}</span>
+                          </>
+                        )}
+                      </p>
                     </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => manejarCambiarEstado(item)}
+                        title={item.publicado ? 'Ocultar a estudiantes' : 'Publicar para estudiantes'}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#334155]"
+                      >
+                        {item.publicado ? (
+                          <>
+                            <EyeOff className="w-3.5 h-3.5 text-amber-600" />
+                            <span>Desactivar</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="w-3.5 h-3.5 text-[#10B981]" />
+                            <span>Publicar</span>
+                          </>
+                        )}
+                      </button>
 
-                    <h3 className="text-sm sm:text-base font-bold text-[#0F172A] truncate">
-                      {item.titulo}
-                    </h3>
-                    {item.descripcion && (
-                      <p className="text-xs text-[#64748B] line-clamp-1">{item.descripcion}</p>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => abrirModalAsignar(item)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#3B5BDB]/30 bg-[#EDF2FF]/60 hover:bg-[#EDF2FF] text-xs font-semibold text-[#3B5BDB]"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        <span>
+                          {ocultosCount === 0
+                            ? 'Todos los alumnos'
+                            : `${ocultosCount} oculto(s)`}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => abrirModalEditar(item)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#EDF2FF] hover:text-[#3B5BDB] text-xs font-semibold text-[#334155]"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Editar</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setFundamentoAEliminar(item)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50/60 hover:bg-red-100 text-xs font-semibold text-red-700"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Eliminar</span>
+                      </button>
+                    </div>
                   </div>
-                  {item.descripcion && (
-                      <p className="text-xs text-[#64748B] line-clamp-1">{item.descripcion}</p>
-                    )}
-
-                    <p className="text-[11px] text-[#64748B] pt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span>
-                        Creado por: <strong className="text-[#334155]">{item.creadoPor || 'sistema'}</strong>
-                      </span>
-                      <span>·</span>
-                      <span>
-                        Última edición: <strong className="text-[#334155]">{item.modificadoPor || 'sistema'}</strong>
-                        {item.fechaActualizacion
-                          ? ` (${new Date(item.fechaActualizacion).toLocaleString('es-CL')})`
-                          : ''}
-                      </span>
-                      {typeof item.version === 'number' && (
-                        <>
-                          <span>·</span>
-                          <span className="font-mono text-[#7048E8]">v{item.version}</span>
-                        </>
-                      )}
-                    </p>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => manejarCambiarEstado(item)}
-                      title={item.publicado ? 'Ocultar a estudiantes' : 'Publicar para estudiantes'}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#334155]"
-                    >
-                      {item.publicado ? (
-                        <>
-                          <EyeOff className="w-3.5 h-3.5 text-amber-600" />
-                          <span>Desactivar</span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="w-3.5 h-3.5 text-[#10B981]" />
-                          <span>Publicar</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => abrirModalEditar(item)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#EDF2FF] hover:text-[#3B5BDB] text-xs font-semibold text-[#334155]"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Editar</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setFundamentoAEliminar(item)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-200 bg-red-50/60 hover:bg-red-100 text-xs font-semibold text-red-700"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Eliminar</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            {fundamentosPage.totalPages > 1 && (
+            {fundamentosPage && fundamentosPage.totalPages > 1 && (
               <div className="flex items-center justify-between pt-1">
                 <span className="text-xs text-[#64748B]">
                   Página <strong>{fundamentosPage.number + 1}</strong> de{' '}
@@ -569,46 +669,52 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
           </button>
         </div>
 
-        <div className="divide-y divide-[#F1F5F9]">
-          {capsules.slice(0, 4).map((cap) => {
-            const isPublished = cap.publishStatus === 'Publicada';
-            return (
-              <div
-                key={cap.id}
-                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                        isPublished
-                          ? 'bg-[#ECFDF5] text-[#10B981]'
-                          : 'bg-[#F1F5F9] text-[#64748B]'
-                      }`}
-                    >
-                      {cap.publishStatus}
-                    </span>
-                    <span className="text-xs text-[#64748B]">{cap.topic}</span>
-                    <span className="text-xs text-[#94A3B8]">·</span>
-                    <span className="text-xs text-[#64748B]">{cap.level}</span>
-                  </div>
-                  <p className="text-sm font-semibold text-[#0F172A] truncate">{cap.title}</p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onEditCapsule(cap.id)}
-                  className="self-start sm:self-center px-3.5 py-1.5 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#334155] shrink-0"
+        {capsules.length === 0 ? (
+          <p className="text-xs sm:text-sm text-[#64748B] bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-xl p-4 text-center">
+            Aún no tienes cápsulas creadas. Haz clic en «Nueva cápsula práctica» para empezar.
+          </p>
+        ) : (
+          <div className="divide-y divide-[#F1F5F9]">
+            {capsules.slice(0, 4).map((cap) => {
+              const isPublished = cap.publishStatus === 'Publicada';
+              return (
+                <div
+                  key={cap.id}
+                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  Editar
-                </button>
-              </div>
-            );
-          })}
-        </div>
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          isPublished
+                            ? 'bg-[#ECFDF5] text-[#10B981]'
+                            : 'bg-[#F1F5F9] text-[#64748B]'
+                        }`}
+                      >
+                        {cap.publishStatus}
+                      </span>
+                      <span className="text-xs text-[#64748B]">{cap.topic}</span>
+                      <span className="text-xs text-[#94A3B8]">·</span>
+                      <span className="text-xs text-[#64748B]">{cap.level}</span>
+                    </div>
+                    <p className="text-sm font-semibold text-[#0F172A] truncate">{cap.title}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onEditCapsule(cap.id)}
+                    className="self-start sm:self-center px-3.5 py-1.5 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#334155] shrink-0"
+                  >
+                    Editar
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
-      {/* Modal Crear / Editar Fundamento (con errores por campo desde Bean Validation) */}
+      {/* Modal Crear / Editar Fundamento */}
       {modalFormAbierto && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
@@ -734,6 +840,40 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
               </div>
 
               <div className="space-y-1">
+                <label
+                  htmlFor="fund-analogia"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-[#334155]"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#7048E8]" />
+                  <span>Analogía de la vida cotidiana (MichiCode · opcional)</span>
+                </label>
+                <textarea
+                  id="fund-analogia"
+                  rows={2}
+                  maxLength={600}
+                  value={formAnalogia}
+                  onChange={(e) => setFormAnalogia(e.target.value)}
+                  placeholder="Ej. Un ciclo for es como lavar una pila de platos: repites los mismos pasos hasta que no quede ninguno..."
+                  className={`w-full px-3.5 py-2 rounded-xl border text-sm leading-relaxed ${
+                    erroresCampo.analogia
+                      ? 'border-red-400 bg-red-50/40'
+                      : 'border-[#CBD5E1] bg-[#F8FAFC]'
+                  }`}
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[#64748B]">
+                    Si lo dejas vacío, MichiCode usará una analogía automática según la categoría.
+                  </span>
+                  <span className="text-[11px] text-[#94A3B8] shrink-0">
+                    {formAnalogia.length}/600
+                  </span>
+                </div>
+                {erroresCampo.analogia && (
+                  <p className="text-xs font-medium text-red-600">{erroresCampo.analogia}</p>
+                )}
+              </div>
+
+              <div className="space-y-1">
                 <label htmlFor="fund-html" className="block text-xs font-semibold text-[#334155]">
                   Contenido teórico (HTML o texto) *
                 </label>
@@ -776,7 +916,7 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
         </div>
       )}
 
-      {/* Modal de confirmación antes de eliminar (rúbrica 4.3) */}
+      {/* Modal de confirmación antes de eliminar */}
       {fundamentoAEliminar && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
@@ -817,6 +957,96 @@ export const TeacherDashboardView: React.FC<TeacherDashboardViewProps> = ({
               >
                 {eliminando && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>Sí, eliminar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Visibilidad por Estudiante (Lista de Exclusión) */}
+      {fundamentoAAsignar && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setFundamentoAAsignar(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-[#E2E8F0] max-w-md w-full p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-[#0F172A]">
+                  Visibilidad por estudiante
+                </h3>
+                <p className="text-xs text-[#64748B] mt-0.5 line-clamp-1">
+                  {fundamentoAAsignar.titulo}
+                </p>
+                <p className="text-[11px] text-[#64748B] mt-1">
+                  Visible para todos por defecto. Desmarca a quienes no deban verlo.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFundamentoAAsignar(null)}
+                className="p-1 rounded-lg text-[#64748B] hover:bg-[#F1F5F9]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {cargandoEstudiantes ? (
+              <div className="py-6 flex items-center justify-center gap-2 text-sm text-[#64748B]">
+                <Loader2 className="w-5 h-5 animate-spin text-[#3B5BDB]" />
+                <span>Cargando estudiantes...</span>
+              </div>
+            ) : estudiantes.length === 0 ? (
+              <p className="text-xs sm:text-sm text-[#64748B] bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-xl p-4 text-center">
+                No hay estudiantes registrados todavía.
+              </p>
+            ) : (
+              <ul className="max-h-64 overflow-y-auto divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-xl">
+                {estudiantes.map((est) => {
+                  const key = String(fundamentoAAsignar.id);
+                  const estaExcluido = (exclusiones[key] ?? []).includes(est.correo);
+                  return (
+                    <li key={est.id}>
+                      <label className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[#F8FAFC] cursor-pointer">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#0F172A] truncate">
+                            {est.nombreCompleto}
+                          </p>
+                          <p className="text-xs text-[#64748B] truncate">
+                            {est.correo}
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={!estaExcluido}
+                          onChange={() =>
+                            toggleVisibilidadEstudiante(
+                              fundamentoAAsignar.id,
+                              est.correo
+                            )
+                          }
+                          className="w-4 h-4 rounded border-[#CBD5E1] text-[#3B5BDB] focus:ring-[#3B5BDB]"
+                        />
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setFundamentoAAsignar(null);
+                  mostrarNotificacion('exito', 'Visibilidad por estudiante actualizada.');
+                }}
+                className="px-4 py-2 rounded-xl bg-[#3B5BDB] hover:bg-[#364FC7] text-white text-xs sm:text-sm font-semibold"
+              >
+                Listo
               </button>
             </div>
           </div>

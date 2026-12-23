@@ -23,17 +23,98 @@ const RUTAS_VALIDAS = new Set([
   '/docente',
 ]);
 
+const SESSION_KEY = 'codebridge_session';
+
+interface StoredSession {
+  role: UserRole;
+  userName: string;
+  userEmail?: string;
+}
+
+function readStoredSession(): StoredSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    const token = localStorage.getItem('codebridge_token');
+    if (!raw || !token) return null;
+    return JSON.parse(raw) as StoredSession;
+  } catch {
+    return null;
+  }
+}
+
+function buildInitialCapsules(role: UserRole, email: string): Capsule[] {
+  const normalized = email.trim().toLowerCase();
+  const isLegacyStudent = normalized.includes('alumno_prueba') || normalized.includes('sofia');
+  const isLegacyTeacher = normalized.includes('docente_claudio') || normalized.includes('carlos');
+
+  // Cuentas de prueba conservan sus datos originales
+  if (role === 'student' && isLegacyStudent) {
+    return CAPSULES;
+  }
+  if (role === 'teacher' && isLegacyTeacher) {
+    return CAPSULES;
+  }
+
+  // Docente nuevo: inicia sin cápsulas precargadas
+  if (role === 'teacher') {
+    return [];
+  }
+
+  // Estudiante nuevo: inicia con las cápsulas en 'Pendiente', leyendo solo su propio progreso guardado
+  const progressKey = `codebridge_progreso_${normalized || 'nuevo'}`;
+  let masteredIds: string[] = [];
+  try {
+    const raw = localStorage.getItem(progressKey);
+    masteredIds = raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    masteredIds = [];
+  }
+
+  return CAPSULES.map((cap) => ({
+    ...cap,
+    status: masteredIds.includes(cap.id) ? 'Dominada' : 'Pendiente',
+  }));
+}
+
 export default function App() {
+  const savedSession = readStoredSession();
+
   const [isNotFound, setIsNotFound] = useState<boolean>(
     () => !RUTAS_VALIDAS.has(window.location.pathname)
   );
-  const [activeView, setActiveView] = useState<ViewId>('dashboard');
-  const [userRole, setUserRole] = useState<UserRole>('student');
-  const [userName, setUserName] = useState<string>('');
-  const [capsules, setCapsules] = useState<Capsule[]>(CAPSULES);
+  const [userRole, setUserRole] = useState<UserRole>(
+    savedSession?.role ?? 'student'
+  );
+  const [userName, setUserName] = useState<string>(
+    savedSession?.userName ?? ''
+  );
+  const [userEmail, setUserEmail] = useState<string>(
+    savedSession?.userEmail ?? ''
+  );
+  const [activeView, setActiveView] = useState<ViewId>(() => {
+    if (!savedSession) return 'login';
+    return savedSession.role === 'teacher' ? 'teacher-dashboard' : 'dashboard';
+  });
+  const [capsules, setCapsules] = useState<Capsule[]>(() =>
+    savedSession
+      ? buildInitialCapsules(savedSession.role, savedSession.userEmail ?? '')
+      : CAPSULES
+  );
   const [activeCapsuleId, setActiveCapsuleId] = useState<string>('cap-mvc-null');
   const [editingCapsuleId, setEditingCapsuleId] = useState<string | null>(null);
   const [catalogTopicFilter, setCatalogTopicFilter] = useState<TopicName | 'Todos'>('Todos');
+
+  const saveSession = (role: UserRole, fullName: string, email: string) => {
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ role, userName: fullName, userEmail: email })
+    );
+  };
+
+  const clearSession = () => {
+    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem('codebridge_token');
+  };
 
   const activeCapsule =
     capsules.find((c) => c.id === activeCapsuleId) ?? capsules[0];
@@ -44,10 +125,19 @@ export default function App() {
   const handleRecoverFrom404 = () => {
     window.history.replaceState({}, '', '/');
     setIsNotFound(false);
+    if (!readStoredSession()) {
+      setActiveView('login');
+      return;
+    }
     setActiveView(userRole === 'teacher' ? 'teacher-dashboard' : 'dashboard');
   };
 
   const handleNavigate = (view: ViewId) => {
+    if (view === 'login') {
+      clearSession();
+      setUserName('');
+      setUserEmail('');
+    }
     if (view === 'catalog') {
       setCatalogTopicFilter('Todos');
     }
@@ -60,21 +150,26 @@ export default function App() {
 
   const handleSwitchRole = (role: UserRole) => {
     setUserRole(role);
-    setUserName('');
     setActiveView(role === 'teacher' ? 'teacher-dashboard' : 'dashboard');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleLoginSuccess = (role: UserRole, fullName = '') => {
+  const handleLoginSuccess = (role: UserRole, fullName = '', email = '') => {
     setUserRole(role);
     setUserName(fullName);
+    setUserEmail(email);
+    setCapsules(buildInitialCapsules(role, email));
+    saveSession(role, fullName, email);
     setActiveView(role === 'teacher' ? 'teacher-dashboard' : 'dashboard');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleRegisterSuccess = (role: UserRole, fullName: string) => {
+  const handleRegisterSuccess = (role: UserRole, fullName: string, email = '') => {
     setUserRole(role);
     setUserName(fullName);
+    setUserEmail(email);
+    setCapsules(buildInitialCapsules(role, email));
+    saveSession(role, fullName, email);
     setActiveView(role === 'teacher' ? 'teacher-dashboard' : 'dashboard');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -124,6 +219,19 @@ export default function App() {
     setCapsules((prev) =>
       prev.map((c) => (c.id === capsuleId ? { ...c, status: 'Dominada' } : c))
     );
+    const normalized = userEmail.trim().toLowerCase();
+    if (normalized) {
+      const progressKey = `codebridge_progreso_${normalized}`;
+      try {
+        const raw = localStorage.getItem(progressKey);
+        const list: string[] = raw ? JSON.parse(raw) : [];
+        if (!list.includes(capsuleId)) {
+          localStorage.setItem(progressKey, JSON.stringify([...list, capsuleId]));
+        }
+      } catch {
+        // sin acción
+      }
+    }
   };
 
   if (isNotFound) {
@@ -165,6 +273,7 @@ export default function App() {
           <DashboardView
             capsules={capsules}
             userName={userName}
+            userEmail={userEmail}
             onNavigate={handleNavigate}
             onOpenCapsule={handleOpenCapsule}
             onFilterTopic={handleFilterTopic}
@@ -197,6 +306,7 @@ export default function App() {
         {activeView === 'teacher-dashboard' && (
           <TeacherDashboardView
             capsules={capsules}
+            userEmail={userEmail}
             onNavigate={handleNavigate}
             onCreateNew={handleCreateNewCapsule}
             onEditCapsule={handleEditCapsule}

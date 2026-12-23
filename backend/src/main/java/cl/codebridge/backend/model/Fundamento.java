@@ -37,6 +37,9 @@ public class Fundamento {
     @Column(length = 500)
     private String descripcion;
 
+    @Column(length = 600)
+    private String analogia;
+
     @NotBlank(message = "El contenido es obligatorio")
     @Column(columnDefinition = "TEXT", nullable = false)
     private String contenidoHtml;

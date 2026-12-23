@@ -13,5 +13,7 @@ public record FundamentoResponseDTO(
         LocalDateTime fechaActualizacion,
         String creadoPor,
         String modificadoPor,
-        Long version
+        Long version,
+        String analogia
+
 ) {}

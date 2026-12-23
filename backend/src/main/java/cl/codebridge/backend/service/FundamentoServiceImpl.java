@@ -53,6 +53,7 @@ public class FundamentoServiceImpl implements FundamentoService {
                 .contenidoHtml(request.contenidoHtml())
                 .categoria(request.categoria().trim())
                 .publicado(request.publicado() != null ? request.publicado() : true)
+                .analogia(request.analogia())
                 .eliminado(false)
                 .build();
 
@@ -73,6 +74,7 @@ public class FundamentoServiceImpl implements FundamentoService {
         existente.setDescripcion(request.descripcion());
         existente.setContenidoHtml(request.contenidoHtml());
         existente.setCategoria(request.categoria().trim());
+        existente.setAnalogia(request.analogia());
         if (request.publicado() != null) {
             existente.setPublicado(request.publicado());
         }
@@ -123,7 +125,8 @@ public class FundamentoServiceImpl implements FundamentoService {
                 f.getFechaActualizacion(),
                 f.getCreadoPor(),
                 f.getModificadoPor(),
-                f.getVersion()
+                f.getVersion(),
+                f.getAnalogia()
         );
     }
 }

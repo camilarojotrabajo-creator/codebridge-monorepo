@@ -17,5 +17,8 @@ public record FundamentoRequestDTO(
         @NotBlank(message = "La categoría es obligatoria")
         String categoria,
 
-        Boolean publicado
+        Boolean publicado,
+
+        @Size(max = 600, message = "La analogía no puede superar los 600 caracteres")
+        String analogia
 ) {}

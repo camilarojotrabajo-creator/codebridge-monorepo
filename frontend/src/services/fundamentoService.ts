@@ -5,6 +5,7 @@ export interface FundamentoDTO {
   contenidoHtml: string;
   categoria: string;
   publicado: boolean;
+  analogia?: string;
   fechaCreacion: string;
   fechaActualizacion?: string;
   creadoPor?: string;
@@ -18,6 +19,7 @@ export interface FundamentoRequest {
   contenidoHtml: string;
   categoria: string;
   publicado?: boolean;
+  analogia?: string;
 }
 
 export interface PageResponse<T> {

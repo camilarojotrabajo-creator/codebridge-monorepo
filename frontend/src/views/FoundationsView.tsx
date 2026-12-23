@@ -28,9 +28,12 @@ import {
   PageResponse,
 } from '../services/fundamentoService';
 
+const EXCLUSIONES_KEY = 'codebridge_exclusiones_fundamentos';
+
 interface FoundationsViewProps {
   onNavigate: (view: ViewId) => void;
   onOpenMvcPractice: () => void;
+  userEmail?: string;
 }
 
 const MVC_EXAMPLE_LINES = [
@@ -51,11 +54,89 @@ const MVC_EXAMPLE_LINES = [
   '}',
 ];
 
-const CATEGORIAS = ['Todas', 'Lógica Básica', 'Control de Flujo', 'Arquitectura', 'Estructuras de Datos'];
+const CATEGORIAS = [
+  'Todas',
+  'Lógica Básica',
+  'Control de Flujo',
+  'Arquitectura',
+  'Estructuras de Datos',
+  'Base de Datos',
+];
+
+const ANALOGIAS_POR_TEMA: { match: string; titulo: string; texto: string }[] = [
+  {
+    match: 'ciclo',
+    titulo: 'Como lavar los platos en fila',
+    texto:
+      'Un ciclo (for o while) es como lavar una pila de platos: repites exactamente los mismos pasos (enjabonar, enjuagar, escurrir) hasta que no quede ninguno. La condición de parada es clave para no quedarte lavando para siempre.',
+  },
+  {
+    match: 'condicional',
+    titulo: 'Como decidir si llevar paraguas',
+    texto:
+      'Un if / else es como mirar por la ventana antes de salir: si está nublado o llueve, llevas paraguas; si no, sales tranquilo. El programa solo toma un camino a la vez según si la condición se cumple.',
+  },
+  {
+    match: 'variable',
+    titulo: 'Como cajas con etiqueta en una mudanza',
+    texto:
+      'Una variable es una caja rotulada donde guardas un dato específico. El tipo de dato (String, int, boolean) es la regla de qué cabe adentro: en una caja de "tazas" no deberías meter zapatos.',
+  },
+  {
+    match: 'mvc',
+    titulo: 'Como un restaurante bien organizado',
+    texto:
+      'El Controller es el mesero que recibe tu pedido y te trae el plato; el Service es el chef que cocina siguiendo la receta; y el Repository es la bodega donde se guardan o buscan los ingredientes.',
+  },
+  {
+    match: 'arquitectura',
+    titulo: 'Como los planos de un edificio',
+    texto:
+      'Separar responsabilidades en capas evita que todo sea un caos. Así como en un edificio la electricidad, el agua y la estructura tienen sus propios planos, en código cada capa hace solo su trabajo.',
+  },
+  {
+    match: 'base de datos',
+    titulo: 'Como un archivador de fichas ordenadas',
+    texto:
+      'Una base de datos relacional es un mueble de carpetas con tablas bien etiquetadas. Cada fila es una ficha (por ejemplo, un estudiante) y el ID es su número único para no confundirla nunca con otra.',
+  },
+  {
+    match: 'estructura',
+    titulo: 'Como organizar la mochila o una fila de supermercado',
+    texto:
+      'Las estructuras de datos deciden cómo guardas y sacas tus cosas: una lista es como tus pendientes del día, una cola es la fila del súper (primero en llegar, primero en salir) y una pila es como apilar platos.',
+  },
+  {
+    match: 'lógica básica',
+    titulo: 'Como seguir una receta de cocina',
+    texto:
+      'Programar es dar instrucciones claras y en orden, igual que una receta. Si omites un paso o cambias el orden (como hornear antes de mezclar), el resultado cambia.',
+  },
+  {
+    match: 'control de flujo',
+    titulo: 'Como los semáforos y desvíos en la calle',
+    texto:
+      'El control de flujo decide qué camino toma tu programa en cada momento: avanzar, detenerse, tomar un desvío (if/else) o dar una vuelta a la manzana hasta encontrar estacionamiento (ciclos).',
+  },
+];
+
+function obtenerAnalogiaMichi(titulo: string, categoria: string) {
+  const textoBusqueda = `${titulo} ${categoria}`.toLowerCase();
+  const encontrada = ANALOGIAS_POR_TEMA.find((item) =>
+    textoBusqueda.includes(item.match)
+  );
+  if (encontrada) return encontrada;
+
+  return {
+    titulo: 'Conéctalo con tu día a día',
+    texto: `Imagina que le explicas "${titulo}" a un amigo que nunca ha programado: ¿qué objeto o rutina cotidiana funciona parecido? Relacionarlo con algo real hace que la lógica se fije mucho mejor.`,
+  };
+}
 
 export const FoundationsView: React.FC<FoundationsViewProps> = ({
   onNavigate,
   onOpenMvcPractice,
+  userEmail,
 }) => {
   const [pageData, setPageData] = useState<PageResponse<FundamentoDTO> | null>(null);
   const [busqueda, setBusqueda] = useState('');
@@ -110,6 +191,58 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
     setPaginaActual(0);
   };
 
+  // Obtener el correo del estudiante (desde props o localStorage como respaldo)
+    const correoEstudiante = (
+    userEmail ||
+    (() => {
+      try {
+        const raw =
+          localStorage.getItem('codebridge_session') ||
+          localStorage.getItem('codebridge_user');
+        if (!raw) return '';
+        const parsed = JSON.parse(raw) as {
+          userEmail?: string;
+          correo?: string;
+          email?: string;
+        };
+        return parsed.userEmail ?? parsed.correo ?? parsed.email ?? '';
+      } catch {
+        return '';
+      }
+    })()
+  )
+    .trim()
+    .toLowerCase();
+
+  // Filtrar los fundamentos según si el estudiante está en la lista de asignados
+  const fundamentosVisibles = (() => {
+    if (!pageData) return [];
+    let exclusiones: Record<string, string[]> = {};
+    try {
+      const raw = localStorage.getItem(EXCLUSIONES_KEY);
+      exclusiones = raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+    } catch {
+      exclusiones = {};
+    }
+
+    return pageData.content.filter((item) => {
+      const excluidos = exclusiones[String(item.id)] ?? [];
+      return !excluidos.some(
+        (correo) => correo.trim().toLowerCase() === correoEstudiante
+      );
+    });
+  })();
+
+  // Usa la analogía guardada en BD por el docente; si viene vacía, usa el diccionario de respaldo
+  const analogiaActiva = fundamentoActivo
+    ? fundamentoActivo.analogia?.trim()
+      ? {
+          titulo: 'Analogía de la vida cotidiana',
+          texto: fundamentoActivo.analogia.trim(),
+        }
+      : obtenerAnalogiaMichi(fundamentoActivo.titulo, fundamentoActivo.categoria)
+    : null;
+
   return (
     <div className="space-y-6 sm:space-y-8">
       {/* Header & Breadcrumb */}
@@ -148,7 +281,7 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
               <span>Cápsulas de estudio disponibles</span>
               {pageData && (
                 <span className="ml-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[#EDF2FF] text-[#3B5BDB]">
-                  {pageData.totalElements}
+                  {fundamentosVisibles.length}
                 </span>
               )}
             </h2>
@@ -205,7 +338,7 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
               <p className="text-red-700 mt-0.5">{errorApi}</p>
             </div>
           </div>
-        ) : !pageData || pageData.content.length === 0 ? (
+        ) : !pageData || fundamentosVisibles.length === 0 ? (
           <div className="py-10 text-center rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4">
             <p className="text-sm font-semibold text-[#334155]">
               No se encontraron fundamentos publicados con esos filtros
@@ -217,7 +350,7 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {pageData.content.map((item) => (
+              {fundamentosVisibles.map((item) => (
                 <article
                   key={item.id}
                   className="group rounded-xl border border-[#E2E8F0] hover:border-[#3B5BDB]/50 bg-[#F8FAFC] hover:bg-white p-5 flex flex-col justify-between transition-all shadow-2xs hover:shadow-sm"
@@ -287,8 +420,8 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
         )}
       </section>
 
-      {/* Modal de detalle del fundamento seleccionado */}
-      {fundamentoActivo && (
+      {/* Modal de detalle del fundamento seleccionado + Analogía personalizada de MichiCode */}
+      {fundamentoActivo && analogiaActiva && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setFundamentoActivo(null)}
@@ -323,6 +456,14 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
                 </p>
               )}
 
+              {/* Analogía de la vida real personalizada por fundamento */}
+              <MichiBubble
+                mood="hint"
+                title={`Analogía de MichiCode · ${analogiaActiva.titulo}`}
+                message={analogiaActiva.texto}
+                variant="hint"
+              />
+
               <div
                 className="prose prose-sm max-w-none text-[#1E293B] [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-[#0F172A] [&_h3]:mb-2 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-3 [&_pre]:bg-[#0F172A] [&_pre]:text-slate-100 [&_pre]:p-3.5 [&_pre]:rounded-xl [&_pre]:overflow-x-auto"
                 dangerouslySetInnerHTML={{ __html: fundamentoActivo.contenidoHtml }}
@@ -352,14 +493,6 @@ export const FoundationsView: React.FC<FoundationsViewProps> = ({
           </div>
         </div>
       )}
-
-      {/* MichiCode reassurance */}
-      <MichiBubble
-        mood="hint"
-        title="Consejo de MichiCode antes de leer código"
-        message="No te abrumes con las anotaciones como @RestController. Piensa primero en quién recibe la petición, quién busca los datos y quién entrega la respuesta."
-        variant="hint"
-      />
 
       {/* Featured Violet Analogy Card */}
       <section className="rounded-2xl border border-[#7048E8]/25 bg-gradient-to-br from-[#F3F0FF] via-[#F8F5FF] to-white p-5 sm:p-7 shadow-xs">

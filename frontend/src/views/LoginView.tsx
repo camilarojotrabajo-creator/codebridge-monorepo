@@ -14,7 +14,7 @@ import { authService } from '../services/authService';
 import { ApiError } from '../services/fundamentoService';
 
 interface LoginViewProps {
-  onLoginSuccess: (role: UserRole, fullName?: string) => void;
+  onLoginSuccess: (role: UserRole, fullName?: string, email?: string) => void;
   onNavigate: (view: ViewId) => void;
 }
 
@@ -65,7 +65,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         return;
       }
 
-      onLoginSuccess(mappedRole, usuario.nombreCompleto);
+      onLoginSuccess(mappedRole, usuario.nombreCompleto, usuario.correo);
     } catch (err) {
       const errData = err as ApiError;
       setApiError(errData.detail || 'Correo o contraseña incorrectos.');
@@ -176,7 +176,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         )}
 
         {/* Form */}
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate autoComplete="off" className="space-y-4">
           {/* Email */}
           <div className="space-y-1.5">
             <label htmlFor="login-email" className="block text-xs font-semibold text-[#334155]">
@@ -187,6 +187,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <input
                 id="login-email"
                 type="email"
+                autoComplete="off"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={
@@ -219,6 +220,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <input
                 id="login-password"
                 type="password"
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"

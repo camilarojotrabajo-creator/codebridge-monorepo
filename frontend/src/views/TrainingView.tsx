@@ -22,27 +22,17 @@ export const TrainingView: React.FC<TrainingViewProps> = ({
   onNavigate,
   onMarkMastered,
 }) => {
-  // For the flagship demo capsule, pre-highlight line 7, option B, and show celebration state
-  const isDefaultDemo = capsule.id === 'cap-mvc-null';
-
-  const [selectedLine, setSelectedLine] = useState<number | null>(
-    isDefaultDemo ? 7 : 7
-  );
-  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(
-    isDefaultDemo ? capsule.defaultSelectedOptionId ?? null : null
-  );
+  const [selectedLine, setSelectedLine] = useState<number | null>(null);
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [showHint, setShowHint] = useState(false);
-  const [diagnosisState, setDiagnosisState] = useState<'idle' | 'correct' | 'incorrect'>(
-    isDefaultDemo ? 'correct' : 'idle'
-  );
+  const [diagnosisState, setDiagnosisState] = useState<'idle' | 'correct' | 'incorrect'>('idle');
 
   useEffect(() => {
-    const demo = capsule.id === 'cap-mvc-null';
-    setSelectedLine(demo ? 7 : null);
-    setSelectedOptionId(demo ? capsule.defaultSelectedOptionId ?? null : null);
+    setSelectedLine(null);
+    setSelectedOptionId(null);
     setShowHint(false);
-    setDiagnosisState(demo ? 'correct' : 'idle');
-  }, [capsule.id, capsule.defaultSelectedOptionId]);
+    setDiagnosisState('idle');
+  }, [capsule.id]);
 
   const handleSelectLine = (lineNum: number) => {
     setSelectedLine(lineNum);
@@ -101,7 +91,7 @@ export const TrainingView: React.FC<TrainingViewProps> = ({
         </div>
       </div>
 
-      {/* Two-Column Interactive Workspace (stacked on 360px mobile, 2 cols on 1280px desktop) */}
+      {/* Two-Column Interactive Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT COLUMN: Problem + Hint + 12-line Code Block */}
         <div className="lg:col-span-7 space-y-4">
@@ -211,27 +201,39 @@ export const TrainingView: React.FC<TrainingViewProps> = ({
               })}
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={handleCheckDiagnosis}
-                disabled={!selectedLine || !selectedOptionId}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#3B5BDB] hover:bg-[#364FC7] disabled:bg-[#94A3B8] text-white text-sm font-semibold transition-colors shadow-xs"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Comprobar diagnóstico</span>
-              </button>
-
-              {diagnosisState !== 'idle' && (
+            <div className="space-y-1.5 pt-1">
+              <div className="flex flex-col sm:flex-row gap-2.5">
                 <button
                   type="button"
-                  onClick={handleReset}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs sm:text-sm font-semibold text-[#475569]"
-                  title="Intentar de nuevo"
+                  onClick={handleCheckDiagnosis}
+                  disabled={!selectedLine || !selectedOptionId}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#3B5BDB] hover:bg-[#364FC7] disabled:bg-[#94A3B8] text-white text-sm font-semibold transition-colors shadow-xs"
                 >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Reiniciar</span>
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Comprobar diagnóstico</span>
                 </button>
+
+                {diagnosisState !== 'idle' && (
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs sm:text-sm font-semibold text-[#475569]"
+                    title="Intentar de nuevo"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Reiniciar</span>
+                  </button>
+                )}
+              </div>
+
+              {(!selectedLine || !selectedOptionId) && (
+                <p className="text-xs text-[#64748B] text-center">
+                  {!selectedLine && !selectedOptionId
+                    ? 'Selecciona la línea con error (Paso 1) y la solución (Paso 2) para comprobar.'
+                    : !selectedLine
+                    ? 'Falta el Paso 1: haz clic en la línea de código con error.'
+                    : 'Falta el Paso 2: elige la opción correcta.'}
+                </p>
               )}
             </div>
           </div>
@@ -240,7 +242,7 @@ export const TrainingView: React.FC<TrainingViewProps> = ({
           {diagnosisState === 'correct' && (
             <MichiBubble
               mood="celebrating"
-              title="¡Diagnóstico acertado! Bien hecho, Sofía"
+              title="¡Diagnóstico acertado! Bien hecho"
               message={capsule.explanation}
               variant="success"
               action={

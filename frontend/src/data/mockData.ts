@@ -104,8 +104,8 @@ export const CAPSULES: Capsule[] = [
     errorRate: 42,
     fileName: 'PedidoController.java',
     problemStatement:
-      'Cuando un estudiante busca un pedido con un ID que no existe en la base de datos, el endpoint devuelve un error 500 inesperado en lugar de responder con un 404 amigable. Haz clic en la línea exacta donde ocurre el fallo.',
-    hint: 'Observa qué ocurre si `buscarPorId(id)` devuelve `null` y en la siguiente línea intentamos acceder a un método sobre ese objeto sin comprobar si existe.',
+      'Cuando un usuario busca un pedido con un ID que no existe en la base de datos, el endpoint devuelve un error 500 inesperado en lugar de responder con un 404 amigable. Haz clic en la línea exacta donde ocurre el fallo.',
+    hint: 'Tip de MichiCode: antes de pedirle datos a un objeto, pregúntate si realmente existe. Si `buscarPorId(id)` devuelve `null`, encadenar `.getEstado()` detiene el programa.',
     codeLines: [
       '@RestController',
       '@RequestMapping("/api/pedidos")',
@@ -115,12 +115,11 @@ export const CAPSULES: Capsule[] = [
       '        Pedido pedido = pedidoService.buscarPorId(id);',
       '        return ResponseEntity.ok(pedido.getEstado().toUpperCase());',
       '    }',
-      '    // Si pedido es null, llamar a .getEstado() detiene la ejecución',
       '    public boolean existe(Long id) {',
       '        return pedidoService.buscarPorId(id) != null;',
       '    }',
       '}',
-    ].slice(0, 12),
+    ],
     bugLine: 7,
     options: [
       {
@@ -139,9 +138,8 @@ export const CAPSULES: Capsule[] = [
         isCorrect: false,
       },
     ],
-    defaultSelectedOptionId: 'opt-b',
     explanation:
-      '¡Exacto! En la línea 7 intentamos llamar a `pedido.getEstado()` sin verificar antes si `pedido` es `null`. Cuando el ID no existe, `buscarPorId(id)` devuelve `null` y Java lanza un `NullPointerException`. Si validamos primero con `if (pedido == null)`, el mesero (Controlador) puede avisar con calma usando un 404 Not Found.',
+      '¡Exacto! Analogía: es como pedirle a un mesero que lea la etiqueta de una caja que no llegó; si intenta abrirla sin revisar primero, se cae el servicio. En la línea 7 llamamos a `pedido.getEstado()` sin comprobar si `pedido` es `null`. Validar con `if (pedido == null) return ResponseEntity.notFound().build();` evita el `NullPointerException` y responde con un 404 claro.',
   },
   {
     id: 'cap-cls-constructor',
@@ -156,7 +154,7 @@ export const CAPSULES: Capsule[] = [
     fileName: 'Alumno.java',
     problemStatement:
       'Al crear un nuevo `Alumno("Lucía")`, el método `getNombre()` devuelve `null`. Encuentra la línea del constructor donde se pierde el valor.',
-    hint: 'Fíjate en la diferencia entre el parámetro local `nombre` y el atributo de la clase `this.nombre`.',
+    hint: 'Tip de MichiCode: cuando el parámetro y el atributo se llaman igual, usa `this.` para señalar el cajón que pertenece al objeto.',
     codeLines: [
       'public class Alumno {',
       '    private String nombre;',
@@ -171,7 +169,7 @@ export const CAPSULES: Capsule[] = [
       '        return this.nombre;',
       '    }',
       '}',
-    ].slice(0, 12),
+    ],
     bugLine: 7,
     options: [
       {
@@ -191,7 +189,7 @@ export const CAPSULES: Capsule[] = [
       },
     ],
     explanation:
-      '¡Muy bien visto! Al escribir `nombre = nombre;`, Java asigna el parámetro sobre sí mismo y deja intacto el atributo `this.nombre` (que vale `null` por defecto). Con `this.nombre = nombre;` guardamos el dato dentro del objeto.',
+      '¡Muy bien visto! Analogía: es como escribir un nombre en el post-it de entrada y pegarlo encima del mismo post-it en vez de guardarlo en la ficha del alumno. Al escribir `nombre = nombre;`, Java deja el atributo `this.nombre` en `null`. Con `this.nombre = nombre;` el dato queda guardado dentro del objeto.',
   },
   {
     id: 'cap-fn-descuento',
@@ -206,7 +204,7 @@ export const CAPSULES: Capsule[] = [
     fileName: 'CalculadoraPrecio.java',
     problemStatement:
       'La función debería aplicar un 20% de descuento al precio, pero siempre termina descontando 0. ¿En qué línea se trunca el cálculo?',
-    hint: 'En Java, dividir dos números enteros (`20 / 100`) descarta los decimales y da `0`.',
+    hint: 'Tip de MichiCode: en Java, dividir dos números enteros (`20 / 100`) corta los decimales y devuelve `0`.',
     codeLines: [
       'public class CalculadoraPrecio {',
       '    public double aplicarDescuento(double precio, int porcentaje) {',
@@ -240,7 +238,7 @@ export const CAPSULES: Capsule[] = [
       },
     ],
     explanation:
-      '¡Excelente ojo! Como `porcentaje` y `100` son enteros (`int`), Java realiza una división entera: `20 / 100` resulta `0`. Al usar `100.0`, Java convierte la operación a decimal y conserva `0.20`.',
+      '¡Excelente ojo! Analogía: si repartes 20 monedas entre 100 personas sin poder partir las monedas, a cada una le tocan 0 monedas enteras. En Java pasa igual cuando ambos lados son `int`. Al escribir `porcentaje / 100.0`, conviertes la operación a decimal (`double`) y obtienes `0.20`.',
   },
   {
     id: 'cap-mvc-service',
@@ -255,7 +253,7 @@ export const CAPSULES: Capsule[] = [
     fileName: 'UsuarioController.java',
     problemStatement:
       'El controlador guarda usuarios sin encriptar la contraseña porque se saltó la capa de servicio. Ubica la línea que rompe la separación de responsabilidades.',
-    hint: 'El mesero (Controlador) no debe entrar directo a la bodega (Repositorio) si existe una cocina (Servicio) que prepara los datos.',
+    hint: 'Tip de MichiCode: el Controlador solo recibe y responde peticiones HTTP; las reglas de negocio (validar o encriptar) viven en el Servicio.',
     codeLines: [
       '@RestController',
       '@RequestMapping("/api/usuarios")',
@@ -289,7 +287,7 @@ export const CAPSULES: Capsule[] = [
       },
     ],
     explanation:
-      '¡Genial! En MVC, el Controlador coordina la petición HTTP, pero las reglas de negocio (como validar o encriptar) viven en el Modelo/Servicio.',
+      '¡Genial! Analogía: el mesero (Controlador) no entra directo a la bodega (Repositorio) a buscar ingredientes crudos; se los pide a la cocina (Servicio), que los prepara y valida. Llamar a `usuarioService.registrar(nuevo)` asegura que las reglas de seguridad se cumplan siempre.',
   },
   {
     id: 'cap-cls-equals',
@@ -304,7 +302,7 @@ export const CAPSULES: Capsule[] = [
     fileName: 'ValidadorAcceso.java',
     problemStatement:
       'Aunque el rol recibido es `"ADMIN"`, la condición devuelve `false`. Señala la línea donde se comparan mal los Strings.',
-    hint: 'En Java, `==` compara referencias en memoria, no el texto contenido dentro del String.',
+    hint: 'Tip de MichiCode: en Java, `==` compara direcciones de memoria, no el texto que lleva el `String` adentro.',
     codeLines: [
       'public class ValidadorAcceso {',
       '    public boolean esAdministrador(String rolInput) {',
@@ -338,7 +336,7 @@ export const CAPSULES: Capsule[] = [
       },
     ],
     explanation:
-      '¡Así es! Para comparar el contenido de dos objetos `String` en Java siempre debemos usar `.equals()`, porque `==` solo comprueba si apuntan al mismo espacio en memoria.',
+      '¡Así es! Analogía: dos sobres pueden traer exactamente la misma carta adentro (`"ADMIN"`), pero seguir siendo dos sobres distintos en ubicaciones diferentes. `==` revisa si es el mismo sobre; `.equals()` abre ambos y compara el texto. Usar `"ADMIN".equals(rolInput)` además evita errores si `rolInput` llegara a ser `null`.',
   },
   {
     id: 'cap-fn-bucle',
@@ -353,7 +351,7 @@ export const CAPSULES: Capsule[] = [
     fileName: 'ListaNotas.java',
     problemStatement:
       'Al recorrer una lista de calificaciones para sumarlas, el programa se detiene al llegar al final. Encuentra la línea del límite incorrecto.',
-    hint: 'Si una lista tiene 4 elementos, sus índices van del `0` al `3`, nunca al `4`.',
+    hint: 'Tip de MichiCode: en Java se empieza a contar desde `0`. Si hay 4 elementos, el último índice válido es el `3`, nunca el `4`.',
     codeLines: [
       'import java.util.List;',
       'public class ListaNotas {',
@@ -387,7 +385,7 @@ export const CAPSULES: Capsule[] = [
       },
     ],
     explanation:
-      '¡Correcto! Como los índices empiezan en `0`, el último elemento válido está en `notas.size() - 1`. Usar `<=` intenta leer una posición que no existe.',
+      '¡Correcto! Analogía: en un edificio de 4 pisos numerados del 0 al 3, no existe el piso 4; si intentas subir ahí, te sales del rango. Como `notas.size()` vale 4, usar `i < notas.size()` detiene el recorrido justo en el índice 3.',
   },
   {
     id: 'cap-mvc-pathvar',
@@ -402,7 +400,7 @@ export const CAPSULES: Capsule[] = [
     fileName: 'CursoController.java',
     problemStatement:
       'Spring Boot lanza un error al recibir `/api/cursos/15` porque no logra vincular el parámetro de la URL. Identifica la línea desalineada.',
-    hint: 'Compara el nombre entre llaves en `@GetMapping` con el nombre de la variable en el método.',
+    hint: 'Tip de MichiCode: el nombre entre llaves `{...}` en `@GetMapping` debe coincidir exactamente con el parámetro `@PathVariable`.',
     codeLines: [
       '@RestController',
       '@RequestMapping("/api/cursos")',
@@ -436,7 +434,7 @@ export const CAPSULES: Capsule[] = [
       },
     ],
     explanation:
-      '¡Bien detectado! La ruta define `{cursoId}`, pero el parámetro esperaba `id`. Al alinear ambos nombres, Spring sabe exactamente qué valor inyectar.',
+      '¡Bien detectado! Analogía: es como etiquetar un casillero como `cursoId` en la puerta y luego pedirle al recepcionista el paquete `id`; no sabrá cuál entregar. Al usar `@PathVariable("cursoId") Long id` (o renombrar ambos a `cursoId`), Spring conecta la URL con tu método.',
   },
   {
     id: 'cap-fn-return',
@@ -451,7 +449,7 @@ export const CAPSULES: Capsule[] = [
     fileName: 'CorreoValidator.java',
     problemStatement:
       'Incluso cuando el correo no tiene `@`, el método retorna `true`. Encuentra la línea donde se omite devolver el resultado real.',
-    hint: 'Revisa qué hace la última línea después del bloque `if`.',
+    hint: 'Tip de MichiCode: si guardas un cálculo en una variable booleana, asegúrate de devolver esa variable en el `return`.',
     codeLines: [
       'public class CorreoValidator {',
       '    public boolean esValido(String email) {',
@@ -463,7 +461,6 @@ export const CAPSULES: Capsule[] = [
       '        return true;',
       '    }',
       '    // Fin validador',
-      '    // Auxiliar',
       '}',
     ],
     bugLine: 8,
@@ -485,6 +482,6 @@ export const CAPSULES: Capsule[] = [
       },
     ],
     explanation:
-      '¡Perfecto! Calculamos `tieneArroba` en la línea 6, pero nunca lo devolvimos. Retornar `tieneArroba` conecta la lógica con la respuesta.',
+      '¡Perfecto! Analogía: es como revisar un boleto en la puerta, anotar si es válido o no en tu libreta y luego dejar pasar a todos diciendo "¡Adelante!". Al cambiar `return true;` por `return tieneArroba;`, el método devuelve el resultado real de la validación.',
   },
 ];
